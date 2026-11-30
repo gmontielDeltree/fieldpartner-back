@@ -1,0 +1,32 @@
+meta {
+  name: Create Purchase Order
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/purchase-orders?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "businessId": "{{socialEntityId}}",
+    "businessName": "Contratista Agro SA",
+    "contact": "Ana",
+    "commercialTerms": "Pago a 30 días",
+    "taxPercentage": 21,
+    "items": [
+      { "inputId": "{{inputId}}", "supplyAmount": 100, "unitMeasurement": "kg", "unitPrice": 2.5 }
+    ]
+  }
+}

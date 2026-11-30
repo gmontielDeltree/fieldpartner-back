@@ -204,6 +204,13 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   (P2002 → 409; varios `null` conviven). Las FK que apuntan a un tercero (órdenes, salidas de campo,
   contratos) son `RESTRICT`: borrar uno en uso da 409 desde el servicio (el filtro global mapearía
   P2003 a 400 "referencia inexistente").
+- **Órdenes de compra (KAN-72):** `/purchase-orders` (`?orderNumber=` busca por número). El alta toma
+  el número del numerador PURCHASE_ORDER **dentro de la misma transacción** que escribe la orden y
+  sus líneas (`NumeratorRepository.takeNext(..., tx)`; si falla, el número vuelve con el rollback).
+  Los totales (subtotal, IVA, otros, total) los calcula siempre el back desde las líneas y los
+  porcentajes; el body no los acepta. Mandar `items` en el PATCH reemplaza todas las líneas. El
+  proveedor tiene que ser un tercero de la cuenta y los insumos de la cuenta o de la plataforma; los
+  datos del proveedor (nombre, domicilio, logo…) son una copia al momento de la orden.
   Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).

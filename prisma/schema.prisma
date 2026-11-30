@@ -1213,13 +1213,16 @@ model LaborService {
   @@map("labor_services")
 }
 
+/// Purchase order to a supplier (KAN-72). `orderNumber` comes from the PURCHASE_ORDER numerator in
+/// the same transaction that writes the order; the supplier data is a snapshot taken when ordering.
+/// Totals are computed by the back from the items and the percentages.
 model PurchaseOrder {
   id              String        @id @default(uuid())
   accountId       String
   account         Account       @relation(fields: [accountId], references: [id])
   businessId      String?
   business        SocialEntity? @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  orderNumber     String?
+  orderNumber     Int
   businessName    String?
   businessLogo    String?
   address         String?
@@ -1235,12 +1238,13 @@ model PurchaseOrder {
   otherValue      Float?
   totalValue      Float?
   sent            Boolean       @default(false)
-  creationDate    DateTime?
+  creationDate    DateTime?     @db.Date
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   items PurchaseOrderItem[]
 
+  @@unique([accountId, orderNumber])
   @@map("purchase_orders")
 }
 
@@ -1248,13 +1252,14 @@ model PurchaseOrderItem {
   id              String        @id @default(uuid())
   purchaseOrderId String
   purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  inputId         String?
-  input           Input?        @relation(fields: [inputId], references: [id])
-  supplyAmount    Float?
+  inputId         String
+  input           Input         @relation(fields: [inputId], references: [id], onDelete: Restrict)
+  supplyAmount    Float
   unitMeasurement String?
-  unitPrice       Float?
+  unitPrice       Float
   createdAt       DateTime      @default(now())
 
+  @@index([purchaseOrderId])
   @@map("purchase_order_items")
 }
 
