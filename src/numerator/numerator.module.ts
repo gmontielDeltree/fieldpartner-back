@@ -8,6 +8,6 @@ import { NumeratorService } from './numerator.service';
   imports: [PrismaModule],
   controllers: [NumeratorController],
   providers: [NumeratorService, NumeratorRepository],
-  exports: [NumeratorService],
+  exports: [NumeratorService, NumeratorRepository],
 })
 export class NumeratorModule {}

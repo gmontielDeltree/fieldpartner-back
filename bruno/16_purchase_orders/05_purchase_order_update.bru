@@ -1,0 +1,24 @@
+meta {
+  name: Update Purchase Order
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/purchase-orders/{{purchaseOrderId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "sent": true,
+    "items": [
+      { "inputId": "{{inputId}}", "supplyAmount": 120, "unitMeasurement": "kg", "unitPrice": 2.4 }
+    ]
+  }
+}

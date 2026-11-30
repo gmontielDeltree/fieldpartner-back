@@ -795,7 +795,7 @@ INACTIVE INACTIVE
 
   "purchase_orders" {
     String id "🗝️"
-    String orderNumber "❓"
+    Int orderNumber 
     String businessName "❓"
     String businessLogo "❓"
     String address "❓"
@@ -819,9 +819,9 @@ INACTIVE INACTIVE
 
   "purchase_order_items" {
     String id "🗝️"
-    Float supplyAmount "❓"
+    Float supplyAmount 
     String unitMeasurement "❓"
-    Float unitPrice "❓"
+    Float unitPrice 
     DateTime createdAt 
     }
   
@@ -1072,7 +1072,7 @@ INACTIVE INACTIVE
     "purchase_orders" }o--|| "accounts" : "account"
     "purchase_orders" }o--|o "social_entities" : "business"
     "purchase_order_items" }o--|| "purchase_orders" : "purchaseOrder"
-    "purchase_order_items" }o--|o "inputs" : "input"
+    "purchase_order_items" }o--|| "inputs" : "input"
     "productive_units" }o--|| "accounts" : "account"
     "productive_unit_fields" }o--|| "productive_units" : "productiveUnit"
     "productive_unit_fields" }o--|o "fields" : "field"

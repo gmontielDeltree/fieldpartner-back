@@ -1,0 +1,15 @@
+meta {
+  name: Get Purchase Order
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/purchase-orders/{{purchaseOrderId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
