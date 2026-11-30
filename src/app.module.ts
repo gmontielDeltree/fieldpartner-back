@@ -27,6 +27,7 @@ import { OriginDestinationModule } from './origin-destination/origin-destination
 import { CostExpenseModule } from './cost-expense/cost-expense.module';
 import { VehicleTypeModule } from './vehicle-type/vehicle-type.module';
 import { VehicleModule } from './vehicle/vehicle.module';
+import { SocialEntityModule } from './social-entity/social-entity.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -66,6 +67,7 @@ import { UsersModule } from './users/users.module';
     CostExpenseModule,
     VehicleTypeModule,
     VehicleModule,
+    SocialEntityModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

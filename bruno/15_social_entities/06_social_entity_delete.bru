@@ -1,0 +1,16 @@
+meta {
+  name: Delete Third Party
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/social-entities/{{socialEntityId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+

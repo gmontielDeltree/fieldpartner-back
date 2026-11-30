@@ -1,0 +1,21 @@
+meta {
+  name: List Third Parties By Category
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/social-entities?accountId={{accountId}}&category=CONTRACTOR
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+  category: CONTRACTOR
+}
+
+headers {
+  Content-Type: application/json
+}
+

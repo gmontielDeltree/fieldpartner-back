@@ -1,0 +1,20 @@
+meta {
+  name: Get Third Party
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/social-entities/{{socialEntityId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
