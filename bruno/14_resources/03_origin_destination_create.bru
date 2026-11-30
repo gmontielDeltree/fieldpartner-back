@@ -1,0 +1,29 @@
+meta {
+  name: Create Origin/Destination
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/origin-destinations
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Puerto Rosario",
+    "lat": -32.95,
+    "lng": -60.64,
+    "isOrigin": false,
+    "isDestination": true
+  }
+}

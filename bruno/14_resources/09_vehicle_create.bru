@@ -1,0 +1,45 @@
+meta {
+  name: Create Vehicle
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/vehicles
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "vehicleType": "Acoplado",
+    "make": "Ombu",
+    "model": "CF",
+    "modelYear": "2020",
+    "patent": "AB123CD",
+    "fuelType": "DIESEL",
+    "insuranceDueDate": "2027-01-31",
+    "maintenances": [
+      {
+        "date": "2026-01-05",
+        "km": 1000,
+        "description": "Aceite",
+        "nextMaintenanceDate": "2026-07-05"
+      }
+    ],
+    "specifications": [
+      {
+        "name": "Ejes",
+        "description": "3"
+      }
+    ]
+  }
+}

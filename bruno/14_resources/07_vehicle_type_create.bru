@@ -1,0 +1,25 @@
+meta {
+  name: Create Vehicle Type
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/vehicle-types
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Acoplado"
+  }
+}

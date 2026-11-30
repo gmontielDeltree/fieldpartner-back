@@ -139,6 +139,8 @@ OUT OUT
         FuelType {
             DIESEL DIESEL
 GASOLINE GASOLINE
+ALCOHOL ALCOHOL
+ELECTRIC ELECTRIC
         }
     
 
@@ -578,6 +580,7 @@ INACTIVE INACTIVE
 
   "vehicles" {
     String id "🗝️"
+    String vehicleType "❓"
     String make "❓"
     String model "❓"
     String modelYear "❓"
@@ -590,12 +593,16 @@ INACTIVE INACTIVE
     Float fuelCapacity "❓"
     String connectivity "❓"
     String owner "❓"
-    String insurence "❓"
+    DateTime lastMaintenance "❓"
+    String insurer "❓"
     String coverageType "❓"
     String policyNumber "❓"
-    DateTime insurenceStartDate "❓"
-    DateTime insurenceDueDate "❓"
+    DateTime insuranceStartDate "❓"
+    DateTime insuranceDueDate "❓"
     String location "❓"
+    Json insurancePolicyFile "❓"
+    Json photoFile "❓"
+    Json documentFile "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -606,13 +613,16 @@ INACTIVE INACTIVE
     DateTime date "❓"
     Float km "❓"
     String description "❓"
+    String observation "❓"
+    DateTime nextMaintenanceDate "❓"
+    Boolean done 
     DateTime createdAt 
     }
   
 
   "vehicle_specifications" {
     String id "🗝️"
-    String specification 
+    String name 
     String description "❓"
     }
   
@@ -765,7 +775,7 @@ INACTIVE INACTIVE
     String name 
     Float lat "❓"
     Float lng "❓"
-    Boolean isProcedure 
+    Boolean isOrigin 
     Boolean isDestination 
     DateTime createdAt 
     DateTime updatedAt 
@@ -958,7 +968,9 @@ INACTIVE INACTIVE
     "crops" |o--|| "CropType" : "enum:cropType"
     "crops" |o--}o "Labor" : "enum:labors"
     "movement_types" |o--|| "StockSumType" : "enum:stockSum"
+    "cost_expenses" }o--|| "accounts" : "account"
     "device_types" |o--|| "DeviceStatus" : "enum:status"
+    "vehicle_types" }o--|| "accounts" : "account"
     "licence_types" }o--|o "systems" : "system"
     "menu_modules" |o--|o "MenuType" : "enum:menuType"
     "menu_modules" }o--|| "modules" : "module"
@@ -1007,7 +1019,6 @@ INACTIVE INACTIVE
     "campaigns" |o--|| "CampaignState" : "enum:state"
     "campaigns" }o--|| "lot_layouts" : "lotLayout"
     "vehicles" }o--|| "accounts" : "account"
-    "vehicles" }o--|o "vehicle_types" : "vehicleType"
     "vehicles" |o--|o "FuelType" : "enum:fuelType"
     "vehicle_maintenances" }o--|| "vehicles" : "vehicle"
     "vehicle_specifications" }o--|| "vehicles" : "vehicle"
