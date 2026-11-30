@@ -1,0 +1,15 @@
+meta {
+  name: List Vehicles
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/vehicles
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}

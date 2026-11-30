@@ -189,6 +189,16 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     si el depósito tiene `isNegative` (si no, 409 `INSUFFICIENT_STOCK`); `releaseReserved`
     libera la reserva con el egreso. La dirección no se valida contra `movement_types.stockSum`
     (la cosecha usa "Labores" como ingreso).
+- **Recursos de la cuenta (KAN-72):** `/labor-services`, `/origin-destinations` (`?q=` busca por
+  prefijo del nombre, sin distinguir mayúsculas), `/cost-expenses` (código único por cuenta),
+  `/vehicle-types` y `/vehicles`, todos con el scoping de `src/zone/`. Costos y tipos de vehículo
+  son **por cuenta** (en CouchDB eran globales; decisión del usuario). El vehículo guarda su tipo
+  como **texto** (`vehicleType`): `vehicle_types` es solo la lista de sugerencias del formulario y
+  las apps comparan por nombre (los acoplados son los "Acoplado"). Mantenimientos y
+  especificaciones son filas hijas que, si vienen en el body, se reemplazan enteras en la misma
+  escritura; las fechas van como `YYYY-MM-DD` (columnas `DATE`) y los archivos como
+  `{originalName, uniqueName}` (la subida sigue por la API de imágenes). Patente única por cuenta.
+  Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

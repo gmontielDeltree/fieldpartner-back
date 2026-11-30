@@ -1,0 +1,26 @@
+meta {
+  name: Create Labor Service
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/labor-services
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "service": "Siembra directa",
+    "description": "Servicio de siembra"
+  }
+}

@@ -124,6 +124,8 @@ enum InOutDirection {
 enum FuelType {
   DIESEL
   GASOLINE
+  ALCOHOL
+  ELECTRIC
 }
 
 enum CurrencyCode {
@@ -260,14 +262,18 @@ model MovementType {
   @@map("movement_types")
 }
 
+/// Cost and expense concepts of an account (KAN-72): each account keeps its own list.
 model CostExpense {
   id          String   @id @default(uuid())
-  costCode    String   @unique
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  costCode    String
   costCenter  String
   description String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([accountId, costCode])
   @@map("cost_expenses")
 }
 
@@ -284,14 +290,18 @@ model DeviceType {
   @@map("device_types")
 }
 
+/// Vehicle type names of an account (KAN-72). They are suggestions for the vehicle form:
+/// a vehicle keeps its type as text (`Vehicle.vehicleType`), and the apps compare by name
+/// (e.g. trailers are the "Acoplado" vehicles).
 model VehicleType {
   id        String   @id @default(uuid())
-  name      String   @unique
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id])
+  name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vehicles Vehicle[]
-
+  @@unique([accountId, name])
   @@map("vehicle_types")
 }
 
@@ -437,6 +447,8 @@ model Account {
   lotLayouts          LotLayout[]
   campaigns           Campaign[]
   vehicles            Vehicle[]
+  vehicleTypes        VehicleType[]
+  costExpenses        CostExpense[]
   inputs              Input[]
   stocks              Stock[]
   stockMovements      StockMovement[]
@@ -828,32 +840,38 @@ model Campaign {
   @@map("campaigns")
 }
 
+/// Vehicle of an account (KAN-72). Maintenances and specifications are child rows that are
+/// replaced as a whole when the vehicle is saved. Files are `{originalName, uniqueName}`
+/// references to what the front uploaded through the images API.
 model Vehicle {
-  id                 String       @id @default(uuid())
-  accountId          String
-  account            Account      @relation(fields: [accountId], references: [id])
-  vehicleTypeId      String?
-  vehicleType        VehicleType? @relation(fields: [vehicleTypeId], references: [id])
-  make               String?
-  model              String?
-  modelYear          String?
-  patent             String?
-  tara               Float?
-  net                Float?
-  gross              Float?
-  chassisNumber      String?
-  fuelType           FuelType?
-  fuelCapacity       Float?
-  connectivity       String?
-  owner              String?
-  insurence          String?
-  coverageType       String?
-  policyNumber       String?
-  insurenceStartDate DateTime?
-  insurenceDueDate   DateTime?
-  location           String?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  id                  String    @id @default(uuid())
+  accountId           String
+  account             Account   @relation(fields: [accountId], references: [id])
+  vehicleType         String?
+  make                String?
+  model               String?
+  modelYear           String?
+  patent              String?
+  tara                Float?
+  net                 Float?
+  gross               Float?
+  chassisNumber       String?
+  fuelType            FuelType?
+  fuelCapacity        Float?
+  connectivity        String?
+  owner               String?
+  lastMaintenance     DateTime? @db.Date
+  insurer             String?
+  coverageType        String?
+  policyNumber        String?
+  insuranceStartDate  DateTime? @db.Date
+  insuranceDueDate    DateTime? @db.Date
+  location            String?
+  insurancePolicyFile Json?
+  photoFile           Json?
+  documentFile        Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   maintenances          VehicleMaintenance[]
   specifications        VehicleSpecification[]
@@ -863,27 +881,31 @@ model Vehicle {
   transportDocsTrailer1 TransportDocument[]    @relation("TDTrailer1")
   transportDocsTrailer2 TransportDocument[]    @relation("TDTrailer2")
 
+  @@unique([accountId, patent])
   @@map("vehicles")
 }
 
 model VehicleMaintenance {
-  id          String    @id @default(uuid())
-  vehicleId   String
-  vehicle     Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  date        DateTime?
-  km          Float?
-  description String?
-  createdAt   DateTime  @default(now())
+  id                  String    @id @default(uuid())
+  vehicleId           String
+  vehicle             Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  date                DateTime? @db.Date
+  km                  Float?
+  description         String?
+  observation         String?
+  nextMaintenanceDate DateTime? @db.Date
+  done                Boolean   @default(false)
+  createdAt           DateTime  @default(now())
 
   @@map("vehicle_maintenances")
 }
 
 model VehicleSpecification {
-  id            String  @id @default(uuid())
-  vehicleId     String
-  vehicle       Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  specification String
-  description   String?
+  id          String  @id @default(uuid())
+  vehicleId   String
+  vehicle     Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
 
   @@map("vehicle_specifications")
 }
@@ -1162,7 +1184,7 @@ model OriginDestination {
   name          String
   lat           Float?
   lng           Float?
-  isProcedure   Boolean  @default(false)
+  isOrigin      Boolean  @default(false)
   isDestination Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

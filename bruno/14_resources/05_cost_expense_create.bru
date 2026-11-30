@@ -1,0 +1,27 @@
+meta {
+  name: Create Cost Expense
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/cost-expenses
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "costCode": "C01",
+    "costCenter": "Campo",
+    "description": "Gasoil"
+  }
+}

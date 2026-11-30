@@ -1,0 +1,15 @@
+meta {
+  name: Search Origins/Destinations
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/origin-destinations?q=puer
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
