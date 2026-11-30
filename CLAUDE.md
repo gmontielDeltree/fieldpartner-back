@@ -198,6 +198,12 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   especificaciones son filas hijas que, si vienen en el body, se reemplazan enteras en la misma
   escritura; las fechas van como `YYYY-MM-DD` (columnas `DATE`) y los archivos como
   `{originalName, uniqueName}` (la subida sigue por la API de imágenes). Patente única por cuenta.
+- **Terceros (KAN-72):** `/social-entities` (`?category=<código>` filtra por EntityCategory), con el
+  scoping de `src/zone/`. Necesitan `fullName` o `businessName`; `categories` son códigos de
+  `entity_categories` (los desconocidos dan 400). CUIT (`taxCode`) y documento son únicos por cuenta
+  (P2002 → 409; varios `null` conviven). Las FK que apuntan a un tercero (órdenes, salidas de campo,
+  contratos) son `RESTRICT`: borrar uno en uso da 409 desde el servicio (el filtro global mapearía
+  P2003 a 400 "referencia inexistente").
   Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).

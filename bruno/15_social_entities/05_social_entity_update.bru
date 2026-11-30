@@ -1,0 +1,22 @@
+meta {
+  name: Update Third Party
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/social-entities/{{socialEntityId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "3415550000",
+    "categories": ["CONTRACTOR", "AGRONOMIST"]
+  }
+}

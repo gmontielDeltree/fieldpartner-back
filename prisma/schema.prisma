@@ -910,34 +910,38 @@ model VehicleSpecification {
   @@map("vehicle_specifications")
 }
 
+/// Third parties of the account (KAN-72): contractors, suppliers, agronomists, employees…
+/// `categories` holds EntityCategory codes. Documents that point at one restrict its deletion.
 model SocialEntity {
-  id               String      @id @default(uuid())
-  accountId        String
-  account          Account     @relation(fields: [accountId], references: [id])
-  fullName         String?
-  document         String?
-  phone            String?
-  taxSituation     String?
-  email            String?
-  entityType       EntityType?
-  businessName     String?
-  taxCode          String?
-  mainContact      String?
-  secondaryContact String?
-  nameMainContact  String?
-  website          String?
-  address          String?
-  locality         String?
-  zipCode          String?
-  province         String?
-  countryCode      String?
-  isActive         Boolean     @default(true)
-  isEmployee       Boolean     @default(false)
-  fileNumber       String?
-  licenseNumber    String?
-  categories       String[]
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id                   String      @id @default(uuid())
+  accountId            String
+  account              Account     @relation(fields: [accountId], references: [id])
+  fullName             String?
+  document             String?
+  phone                String?
+  taxSituation         String?
+  email                String?
+  entityType           EntityType?
+  businessName         String?
+  taxCode              String?
+  mainContact          String?
+  secondaryContact     String?
+  nameMainContact      String?
+  secondaryContactName String?
+  website              String?
+  address              String?
+  locality             String?
+  zipCode              String?
+  province             String?
+  countryCode          String?
+  isActive             Boolean     @default(true)
+  isEmployee           Boolean     @default(false)
+  fileNumber           String?
+  licenseNumber        String?
+  categories           String[]
+  logoFile             Json?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
 
   purchaseOrders          PurchaseOrder[]
   contractsAsProducer     ContractSaleCereal[] @relation("CSCProducer")
@@ -950,6 +954,8 @@ model SocialEntity {
   exitFieldsAsHarvester   ExitField[]          @relation("EFHarvester")
   contractorOrders        WithdrawalOrder[]    @relation("WOContractor")
 
+  @@unique([accountId, taxCode])
+  @@unique([accountId, document])
   @@map("social_entities")
 }
 
@@ -1072,11 +1078,11 @@ model ExitField {
   truckTrailerId        String?
   truckTrailer          Vehicle?           @relation("ExitFieldTrailer", fields: [truckTrailerId], references: [id])
   transportId           String?
-  transporter           SocialEntity?      @relation("EFTransporter", fields: [transportId], references: [id])
+  transporter           SocialEntity?      @relation("EFTransporter", fields: [transportId], references: [id], onDelete: Restrict)
   truckerId             String?
-  trucker               SocialEntity?      @relation("EFTrucker", fields: [truckerId], references: [id])
+  trucker               SocialEntity?      @relation("EFTrucker", fields: [truckerId], references: [id], onDelete: Restrict)
   harvesterId           String?
-  harvester             SocialEntity?      @relation("EFHarvester", fields: [harvesterId], references: [id])
+  harvester             SocialEntity?      @relation("EFHarvester", fields: [harvesterId], references: [id], onDelete: Restrict)
   destinationId         String?
   destination           OriginDestination? @relation(fields: [destinationId], references: [id])
   zafra                 String?
@@ -1109,7 +1115,7 @@ model WithdrawalOrder {
   campaignId      String?
   campaign        Campaign?           @relation(fields: [campaignId], references: [id])
   contractorId    String?
-  contractor      SocialEntity?       @relation("WOContractor", fields: [contractorId], references: [id])
+  contractor      SocialEntity?       @relation("WOContractor", fields: [contractorId], references: [id], onDelete: Restrict)
   orderType       WithdrawalOrderType @default(MANUAL)
   orderNumber     String?
   reason          String?
@@ -1212,7 +1218,7 @@ model PurchaseOrder {
   accountId       String
   account         Account       @relation(fields: [accountId], references: [id])
   businessId      String?
-  business        SocialEntity? @relation(fields: [businessId], references: [id])
+  business        SocialEntity? @relation(fields: [businessId], references: [id], onDelete: Restrict)
   orderNumber     String?
   businessName    String?
   businessLogo    String?
@@ -1296,17 +1302,17 @@ model ContractSaleCereal {
   cropId                     String?
   crop                       Crop?              @relation(fields: [cropId], references: [id])
   producerId                 String?
-  producer                   SocialEntity?      @relation("CSCProducer", fields: [producerId], references: [id])
+  producer                   SocialEntity?      @relation("CSCProducer", fields: [producerId], references: [id], onDelete: Restrict)
   buyerId                    String?
-  buyer                      SocialEntity?      @relation("CSCBuyer", fields: [buyerId], references: [id])
+  buyer                      SocialEntity?      @relation("CSCBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
   destinationId              String?
   destination                OriginDestination? @relation(fields: [destinationId], references: [id])
   delivererId                String?
-  deliverer                  SocialEntity?      @relation("CSCDeliverer", fields: [delivererId], references: [id])
+  deliverer                  SocialEntity?      @relation("CSCDeliverer", fields: [delivererId], references: [id], onDelete: Restrict)
   brokerId                   String?
-  broker                     SocialEntity?      @relation("CSCBroker", fields: [brokerId], references: [id])
+  broker                     SocialEntity?      @relation("CSCBroker", fields: [brokerId], references: [id], onDelete: Restrict)
   commissionAgentId          String?
-  commissionAgent            SocialEntity?      @relation("CSCCommission", fields: [commissionAgentId], references: [id])
+  commissionAgent            SocialEntity?      @relation("CSCCommission", fields: [commissionAgentId], references: [id], onDelete: Restrict)
   contractSaleNumber         String?
   brokerPercentage           Float?
   brokerAmountValue          Float?

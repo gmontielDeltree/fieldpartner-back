@@ -1,0 +1,30 @@
+meta {
+  name: Create Third Party
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/social-entities?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "entityType": "LEGAL",
+    "businessName": "Contratista Agro SA",
+    "taxCode": "30712345678",
+    "email": "contacto@agro.example",
+    "countryCode": "AR",
+    "categories": ["CONTRACTOR"]
+  }
+}

@@ -640,6 +640,7 @@ INACTIVE INACTIVE
     String mainContact "❓"
     String secondaryContact "❓"
     String nameMainContact "❓"
+    String secondaryContactName "❓"
     String website "❓"
     String address "❓"
     String locality "❓"
@@ -651,6 +652,7 @@ INACTIVE INACTIVE
     String fileNumber "❓"
     String licenseNumber "❓"
     String categories 
+    Json logoFile "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
