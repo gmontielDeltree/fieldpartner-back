@@ -1,0 +1,32 @@
+meta {
+  name: Create Withdrawal Order
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/withdrawal-orders?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "orderType": "MANUAL",
+    "campaignId": "{{campaignId}}",
+    "withdrawId": "{{socialEntityId}}",
+    "reason": "Aplicación lote 4",
+    "creationDate": "2026-11-30",
+    "items": [
+      { "inputId": "{{inputId}}", "depositId": "{{depositId}}", "location": "", "nroLot": "", "originalAmount": 20 }
+    ]
+  }
+}

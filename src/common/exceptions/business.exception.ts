@@ -54,6 +54,12 @@ export enum BusinessErrorCode {
   /** A transfer to the same deposit and location it comes from. */
   SAME_LOCATION              = 'SAME_LOCATION',
 
+  // ── Withdrawal orders (KAN-72) ────────────────────────────────────────────
+  /** A withdrawal of more than the line has pending (or a line born more withdrawn than asked). */
+  WITHDRAWAL_EXCEEDS_PENDING = 'WITHDRAWAL_EXCEEDS_PENDING',
+  /** The order is already completed: nothing left to withdraw. */
+  WITHDRAWAL_ORDER_COMPLETED = 'WITHDRAWAL_ORDER_COMPLETED',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

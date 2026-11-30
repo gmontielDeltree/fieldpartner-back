@@ -1,0 +1,16 @@
+meta {
+  name: Delete Withdrawal Order
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/withdrawal-orders/{{withdrawalOrderId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+

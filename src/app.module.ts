@@ -29,6 +29,7 @@ import { VehicleTypeModule } from './vehicle-type/vehicle-type.module';
 import { VehicleModule } from './vehicle/vehicle.module';
 import { SocialEntityModule } from './social-entity/social-entity.module';
 import { PurchaseOrderModule } from './purchase-order/purchase-order.module';
+import { WithdrawalOrderModule } from './withdrawal-order/withdrawal-order.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -70,6 +71,7 @@ import { UsersModule } from './users/users.module';
     VehicleModule,
     SocialEntityModule,
     PurchaseOrderModule,
+    WithdrawalOrderModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

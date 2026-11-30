@@ -726,39 +726,37 @@ INACTIVE INACTIVE
 
   "withdrawal_orders" {
     String id "🗝️"
+    Int orderNumber 
     WithdrawalOrderType orderType 
-    String orderNumber "❓"
+    WithdrawalState state 
+    String fieldName "❓"
     String reason "❓"
-    String withdrawId "❓"
     String unitMeasurement "❓"
     String zafra "❓"
     Json cropData "❓"
     String labor "❓"
     String laborNro "❓"
-    WithdrawalState state 
+    DateTime creationDate "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "deposit_supply_orders" {
+  "withdrawal_order_items" {
     String id "🗝️"
-    String orderNumber "❓"
-    String location "❓"
-    String nroLot "❓"
-    Float withdrawalAmount 
-    Float originalAmount 
+    String location 
+    String nroLot 
+    Decimal originalAmount 
+    Decimal withdrawnAmount 
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "deposit_supply_withdrawals" {
+  "withdrawal_order_withdrawals" {
     String id "🗝️"
-    String accountId 
-    String orderNumber "❓"
-    DateTime withdrawalDate "❓"
-    Float amount 
+    Decimal amount 
+    DateTime withdrawalDate 
     DateTime createdAt 
     }
   
@@ -1056,15 +1054,16 @@ INACTIVE INACTIVE
     "exit_fields" }o--|o "social_entities" : "harvester"
     "exit_fields" }o--|o "origin_destinations" : "destination"
     "withdrawal_orders" }o--|| "accounts" : "account"
-    "withdrawal_orders" }o--|o "campaigns" : "campaign"
-    "withdrawal_orders" }o--|o "social_entities" : "contractor"
     "withdrawal_orders" |o--|| "WithdrawalOrderType" : "enum:orderType"
     "withdrawal_orders" |o--|| "WithdrawalState" : "enum:state"
-    "deposit_supply_orders" }o--|| "accounts" : "account"
-    "deposit_supply_orders" }o--|o "withdrawal_orders" : "withdrawalOrder"
-    "deposit_supply_orders" }o--|o "deposits" : "deposit"
-    "deposit_supply_orders" }o--|o "inputs" : "input"
-    "deposit_supply_withdrawals" }o--|| "deposit_supply_orders" : "depositSupplyOrder"
+    "withdrawal_orders" }o--|o "campaigns" : "campaign"
+    "withdrawal_orders" }o--|o "social_entities" : "withdraw"
+    "withdrawal_orders" }o--|o "social_entities" : "contractor"
+    "withdrawal_order_items" }o--|| "withdrawal_orders" : "withdrawalOrder"
+    "withdrawal_order_items" }o--|| "inputs" : "input"
+    "withdrawal_order_items" }o--|| "deposits" : "deposit"
+    "withdrawal_order_withdrawals" }o--|| "withdrawal_order_items" : "item"
+    "withdrawal_order_withdrawals" }o--|o "users" : "user"
     "numerators" }o--|| "accounts" : "account"
     "numerators" |o--|| "NumeratorType" : "enum:numeratorType"
     "origin_destinations" }o--|| "accounts" : "account"
