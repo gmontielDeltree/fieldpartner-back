@@ -1,0 +1,16 @@
+meta {
+  name: Get Withdrawal Order
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/withdrawal-orders/{{withdrawalOrderId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+

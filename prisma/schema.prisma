@@ -465,7 +465,6 @@ model Account {
   transportDocuments  TransportDocument[]
   certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
-  depositSupplyOrders DepositSupplyOrder[]
 
   @@map("accounts")
 }
@@ -510,6 +509,7 @@ model User {
 
   menuPermissions UserMenuPermission[]
   stockMovements  StockMovement[]
+  withdrawals     WithdrawalOrderWithdrawal[]
 
   @@map("users")
 }
@@ -635,10 +635,10 @@ model Input {
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
 
-  cropApplications    InputCropApplication[]
-  stocks              Stock[]
-  purchaseOrderItems  PurchaseOrderItem[]
-  depositSupplyOrders DepositSupplyOrder[]
+  cropApplications     InputCropApplication[]
+  stocks               Stock[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  withdrawalOrderItems WithdrawalOrderItem[]
 
   @@map("inputs")
 }
@@ -702,10 +702,10 @@ model Deposit {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  locations           DepositLocation[]
-  stocks              Stock[]
-  exitFields          ExitField[]
-  depositSupplyOrders DepositSupplyOrder[]
+  locations            DepositLocation[]
+  stocks               Stock[]
+  exitFields           ExitField[]
+  withdrawalOrderItems WithdrawalOrderItem[]
 
   @@map("deposits")
 }
@@ -953,6 +953,7 @@ model SocialEntity {
   exitFieldsAsTrucker     ExitField[]          @relation("EFTrucker")
   exitFieldsAsHarvester   ExitField[]          @relation("EFHarvester")
   contractorOrders        WithdrawalOrder[]    @relation("WOContractor")
+  withdrawOrders          WithdrawalOrder[]    @relation("WOWithdraw")
 
   @@unique([accountId, taxCode])
   @@unique([accountId, document])
@@ -1108,66 +1109,78 @@ model ExitField {
   @@map("exit_fields")
 }
 
+/// Withdrawal order (KAN-72): supplies to take out of the deposits, reserved while pending.
+/// Create = order + lines + reservation of what is pending, in one transaction with the CLIENT
+/// numerator. Confirming a withdrawal = outflow "Orden de Retiro" that releases the reservation +
+/// withdrawn amount of the line + history row + state. Deleting releases what was still pending.
 model WithdrawalOrder {
   id              String              @id @default(uuid())
   accountId       String
-  account         Account             @relation(fields: [accountId], references: [id])
+  account         Account             @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  orderNumber     Int
+  orderType       WithdrawalOrderType @default(MANUAL)
+  state           WithdrawalState     @default(PENDING)
   campaignId      String?
-  campaign        Campaign?           @relation(fields: [campaignId], references: [id])
+  campaign        Campaign?           @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  /// Who takes the supplies out (a third party of the account).
+  withdrawId      String?
+  withdraw        SocialEntity?       @relation("WOWithdraw", fields: [withdrawId], references: [id], onDelete: Restrict)
   contractorId    String?
   contractor      SocialEntity?       @relation("WOContractor", fields: [contractorId], references: [id], onDelete: Restrict)
-  orderType       WithdrawalOrderType @default(MANUAL)
-  orderNumber     String?
+  /// Field name as the activity shows it (the activities still name the field by text).
+  fieldName       String?
   reason          String?
-  withdrawId      String?
   unitMeasurement String?
   zafra           String?
   cropData        Json?
   labor           String?
   laborNro        String?
-  state           WithdrawalState     @default(PENDING)
+  creationDate    DateTime?           @db.Date
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  depositSupplyOrders DepositSupplyOrder[]
+  items WithdrawalOrderItem[]
 
+  @@unique([accountId, orderNumber])
+  @@index([accountId, campaignId])
   @@map("withdrawal_orders")
 }
 
-model DepositSupplyOrder {
-  id                String           @id @default(uuid())
-  accountId         String
-  account           Account          @relation(fields: [accountId], references: [id])
-  withdrawalOrderId String?
-  withdrawalOrder   WithdrawalOrder? @relation(fields: [withdrawalOrderId], references: [id])
-  depositId         String?
-  deposit           Deposit?         @relation(fields: [depositId], references: [id])
-  inputId           String?
-  input             Input?           @relation(fields: [inputId], references: [id])
-  orderNumber       String?
-  location          String?
-  nroLot            String?
-  withdrawalAmount  Float            @default(0)
-  originalAmount    Float            @default(0)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+/// A line of a withdrawal order: one input out of one deposit (location and lot as on the stock).
+model WithdrawalOrderItem {
+  id                String          @id @default(uuid())
+  withdrawalOrderId String
+  withdrawalOrder   WithdrawalOrder @relation(fields: [withdrawalOrderId], references: [id], onDelete: Cascade)
+  inputId           String
+  input             Input           @relation(fields: [inputId], references: [id], onDelete: Restrict)
+  depositId         String
+  deposit           Deposit         @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  location          String          @default("")
+  nroLot            String          @default("")
+  originalAmount    Decimal         @db.Decimal(18, 4)
+  withdrawnAmount   Decimal         @default(0) @db.Decimal(18, 4)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
-  withdrawals DepositSupplyWithdrawal[]
+  withdrawals WithdrawalOrderWithdrawal[]
 
-  @@map("deposit_supply_orders")
+  @@index([withdrawalOrderId])
+  @@map("withdrawal_order_items")
 }
 
-model DepositSupplyWithdrawal {
-  id                   String             @id @default(uuid())
-  accountId            String
-  depositSupplyOrderId String
-  depositSupplyOrder   DepositSupplyOrder @relation(fields: [depositSupplyOrderId], references: [id])
-  orderNumber          String?
-  withdrawalDate       DateTime?
-  amount               Float              @default(0)
-  createdAt            DateTime           @default(now())
+/// History of a line: each confirmed withdrawal (its stock movement points back to the order).
+model WithdrawalOrderWithdrawal {
+  id             String              @id @default(uuid())
+  itemId         String
+  item           WithdrawalOrderItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  amount         Decimal             @db.Decimal(18, 4)
+  withdrawalDate DateTime
+  userId         String?
+  user           User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
 
-  @@map("deposit_supply_withdrawals")
+  @@index([itemId])
+  @@map("withdrawal_order_withdrawals")
 }
 
 model Numerator {

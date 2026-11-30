@@ -237,6 +237,37 @@ export class StockRepository {
     return db.campaign.findMany({ where: { accountId, id: { in: ids } }, select: { id: true } });
   }
 
+  /**
+   * The balance row a withdrawal order line takes from (KAN-72), with the rule the front used
+   * (`getMatchingSupplyStocks`): same input and deposit; the line's location and lot when it
+   * has them (a row without them also matches); first the row of the order's campaign, then the
+   * one with the most available. Null when there is no row yet.
+   */
+  async findMatchingSupplyStock(
+    accountId: string,
+    line: { inputId: string; depositId: string; location: string; nroLot: string; campaignId: string | null },
+    db: Db,
+  ): Promise<StockKey | null> {
+    const [row] = await db.$queryRaw<StockKey[]>`
+      SELECT "itemType", "inputId", "cropId", "campaignId", zafra, "depositId", location, "nroLot"
+      FROM stocks
+      WHERE "accountId" = ${accountId}
+        AND "itemType" = 'SUPPLY'::"StockItemType"
+        AND "inputId" = ${line.inputId}
+        AND "depositId" = ${line.depositId}
+        AND (${line.location} = '' OR location = '' OR location = ${line.location})
+        AND (${line.nroLot} = '' OR "nroLot" = '' OR "nroLot" = ${line.nroLot})
+      ORDER BY ("campaignId" IS NOT DISTINCT FROM ${line.campaignId}) DESC,
+               ("currentStock" - "reservedStock") DESC,
+               id
+      LIMIT 1`;
+    return row ?? null;
+  }
+
+  movementTypeByName(name: string, db: Db) {
+    return db.movementType.findFirst({ where: { name }, select: { id: true } });
+  }
+
   movementTypesIn(ids: string[], db: Db) {
     return db.movementType.findMany({ where: { id: { in: ids } }, select: { id: true } });
   }

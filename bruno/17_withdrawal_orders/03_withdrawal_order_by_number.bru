@@ -1,0 +1,20 @@
+meta {
+  name: Withdrawal Order By Number
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/withdrawal-orders?accountId={{accountId}}&orderNumber=1
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+

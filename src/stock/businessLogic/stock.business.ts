@@ -30,7 +30,7 @@ import {
 type Tx = Prisma.TransactionClient;
 
 /** A change on one balance row: what moves and the movement it leaves. */
-interface PlannedChange {
+export interface PlannedChange {
   key: StockKey;
   direction: InOutDirection;
   amount: number;
@@ -122,18 +122,40 @@ export class StockBusiness {
   /** Reserves (or releases) stock for withdrawal orders and planned activities. No movement. */
   reserve(accountId: string, dto: CreateStockReservationsDto): Promise<StockOperationDto> {
     const lines = dto.lines.map((line) => ({ key: stockKeyOf(line), delta: line.delta }));
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertItems(accountId, lines.map((l) => l.key), tx);
-      await this.depositRules(accountId, lines.map((l) => l.key), tx);
-      const locked = await this.lockAll(accountId, lines.map((l) => l.key), tx);
-      for (const line of lines) {
-        const row = lockedRow(locked, line.key);
-        row.reservedStock = applyReservation(row.reservedStock, toDecimal(line.delta));
-      }
-      for (const row of locked.values()) await this.stocks.updateStock(row.id, row, tx);
-      const stocks = await this.stocks.findStocksByIds([...locked.values()].map((r) => r.id), tx);
-      return { groupId: null, movements: [], stocks };
-    });
+    return this.prisma.$transaction((tx) => this.reserveWithin(tx, accountId, lines));
+  }
+
+  // ── Inside another module's transaction (withdrawal orders, KAN-72) ───────
+  // The caller opens the `$transaction` and writes its own rows with the same `tx`: the stock
+  // and the document commit or roll back together.
+
+  /** Same as `reserve`, inside the caller's transaction. */
+  async reserveWithin(
+    tx: Tx,
+    accountId: string,
+    lines: { key: StockKey; delta: number }[],
+  ): Promise<StockOperationDto> {
+    await this.assertItems(accountId, lines.map((l) => l.key), tx);
+    await this.depositRules(accountId, lines.map((l) => l.key), tx);
+    const locked = await this.lockAll(accountId, lines.map((l) => l.key), tx);
+    for (const line of lines) {
+      const row = lockedRow(locked, line.key);
+      row.reservedStock = applyReservation(row.reservedStock, toDecimal(line.delta));
+    }
+    for (const row of locked.values()) await this.stocks.updateStock(row.id, row, tx);
+    const stocks = await this.stocks.findStocksByIds([...locked.values()].map((r) => r.id), tx);
+    return { groupId: null, movements: [], stocks };
+  }
+
+  /** Inflows / outflows with their movements, inside the caller's transaction (same rules as `move`). */
+  moveWithin(
+    tx: Tx,
+    accountId: string,
+    userId: string | null,
+    changes: PlannedChange[],
+    info: MovementInfoDto,
+  ): Promise<StockOperationDto> {
+    return this.apply(accountId, userId, changes, info, null, tx);
   }
 
   /** Committed grain of sale contracts (KAN-73 will derive it from the contracts). */

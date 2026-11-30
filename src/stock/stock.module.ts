@@ -10,5 +10,7 @@ import { StockBusiness } from './businessLogic/stock.business';
   imports: [PrismaModule],
   controllers: [StockController, StockMovementController, CropBalanceController],
   providers: [StockService, StockRepository, StockBusiness],
+  // Withdrawal orders (KAN-72) write their stock inside their own transaction.
+  exports: [StockRepository, StockBusiness],
 })
 export class StockModule {}

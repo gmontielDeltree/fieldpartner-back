@@ -212,6 +212,24 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   proveedor tiene que ser un tercero de la cuenta y los insumos de la cuenta o de la plataforma; los
   datos del proveedor (nombre, domicilio, logo…) son una copia al momento de la orden.
   Arranca de cero, sin importador.
+- **Órdenes de retiro (KAN-72):** `/withdrawal-orders` (`?orderNumber=`, `?campaignId=&fieldName=&contractorId=`
+  para la orden de labor de una actividad), `GET|POST /withdrawal-orders/:id/withdrawals` (historial / confirmar
+  un retiro) y `DELETE`; no hay PATCH. Cada operación es **una** transacción sobre la orden, sus líneas, su
+  historial y el stock, vía `StockBusiness.reserveWithin` / `moveWithin` (métodos que corren en la
+  transacción del que llama):
+  - alta: número del numerador `CLIENT` + orden + líneas + reserva de lo pendiente de cada línea (una línea
+    puede nacer retirada: la orden de labor impresa desde una actividad);
+  - confirmar: bloquea la orden (`FOR UPDATE`), cada línea a lo sumo lo pendiente (409
+    `WITHDRAWAL_EXCEEDS_PENDING`; completada → 409 `WITHDRAWAL_ORDER_COMPLETED`), egreso "Orden de Retiro"
+    que libera la reserva (`sourceType` `WITHDRAWAL_ORDER`, `sourceId` = id de la orden), retirado, historial
+    y estado (`COMPLETED` solo con **todas** las líneas retiradas, `PARTIAL` en el medio). Sin stock y sin
+    negativo en el depósito, 409 `INSUFFICIENT_STOCK` y no se retira **nada** (antes el front retiraba las
+    líneas que podía). `skipStock` solo actualiza la orden: la ejecución de la actividad ya movió el stock;
+  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan).
+  La fila de stock de una línea es la de `StockRepository.findMatchingSupplyStock` (la regla de
+  `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
+  campaña de la orden y después el mayor disponible) o, si no hay, la de la línea con la campaña de la orden.
+  Cantidades en `Decimal(18,4)`, números en la API. Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
