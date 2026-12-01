@@ -1,0 +1,29 @@
+meta {
+  name: Create Productive Unit
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/productive-units?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Unidad Norte",
+    "description": "Campos del norte",
+    "fieldIds": [
+      "{{fieldId}}"
+    ]
+  }
+}

@@ -80,7 +80,10 @@ export const ACCOUNT_DETAIL_SELECT = {
   countHectares: true,
   createdAt: true,
   updatedAt: true,
-  company: {
+  /** The account's first company (the one created with it); an account can have more (KAN-73). */
+  companies: {
+    orderBy: { createdAt: 'asc' },
+    take: 1,
     select: {
       fantasyName: true,
       socialReason: true,
@@ -132,7 +135,7 @@ export function toAccountDetail(account: AccountDetailRaw): AccountDetailDto {
     countHectares: account.countHectares,
     createdAt: account.createdAt.toISOString(),
     updatedAt: account.updatedAt.toISOString(),
-    company: account.company ? { ...account.company } : null,
+    company: account.companies[0] ? { ...account.companies[0] } : null,
     licences: account.licences.map((licence) => ({
       id: licence.id,
       status: licence.status,

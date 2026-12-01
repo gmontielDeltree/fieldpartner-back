@@ -1,0 +1,20 @@
+meta {
+  name: Corporate Contracts by Code
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/corporate-contracts?accountId={{accountId}}&code=CS-2026
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+  code: CS-2026
+}
+
+headers {
+  Content-Type: application/json
+}

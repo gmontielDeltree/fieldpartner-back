@@ -1,0 +1,15 @@
+meta {
+  name: Delete Productive Unit
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/productive-units/{{productiveUnitId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}

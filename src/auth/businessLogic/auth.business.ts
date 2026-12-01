@@ -190,7 +190,7 @@ export class AuthBusiness {
         photoName:   user.photoName ?? undefined,
         accountId:   account.id,
         accountName: account.denomination,
-        accountLogo: account.company?.companyLogo ?? undefined,
+        accountLogo: account.companies[0]?.companyLogo ?? undefined,
         licenceId:   user.licenceId,
         countryCode: account.countryCode,
         currency:    user.currency ?? account.currency,

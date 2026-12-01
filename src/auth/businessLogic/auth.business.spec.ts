@@ -46,7 +46,7 @@ describe('AuthBusiness (KAN-66)', () => {
         denomination: 'Acme',
         countryCode: 'AR',
         currency: 'USD',
-        company: { companyLogo: 'logo.png' },
+        companies: [{ companyLogo: 'logo.png' }],
         ...over.account,
       },
     },

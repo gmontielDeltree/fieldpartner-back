@@ -58,7 +58,7 @@ describe('AccountBusiness.executeCreate', () => {
           countHectares: 0,
           createdAt: new Date('2026-01-01T00:00:00.000Z'),
           updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-          company: null,
+          companies: [],
           licences: [
             {
               id: 'lic-1',
@@ -79,8 +79,7 @@ describe('AccountBusiness.executeCreate', () => {
       licence: { create: jest.fn().mockResolvedValue({ id: 'lic-1' }) },
       user: { create: jest.fn().mockResolvedValue({ id: 'usr-1' }) },
       company: { create: jest.fn() },
-      contractCorporate: { create: jest.fn() },
-      companyContract: { create: jest.fn() },
+      corporateContract: { create: jest.fn() },
     };
 
     prisma = {
@@ -123,6 +122,30 @@ describe('AccountBusiness.executeCreate', () => {
     // Sensitive user columns must never leak through the response DTO.
     expect(JSON.stringify(result)).not.toContain('cognitoId');
     expect(JSON.stringify(result)).not.toContain('activeSessionId');
+  });
+
+  it('KAN-73: a Cat A account gets its company and a first corporate contract with it at 100 %', async () => {
+    tx.company.create.mockResolvedValue({ id: 'co-1' });
+    const dto = {
+      ...dtoCatB(),
+      category: AccountCategory.A,
+      company: { fantasyName: 'Acme', socialReason: 'Acme SA', tributaryCode: '30-1', companyLogo: 'logo.png' },
+    } as CreateAccountDto;
+
+    await business.executeCreate(dto);
+
+    expect(tx.company.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ accountId: 'acc-1', tributaryCode: '30-1', companyLogo: 'logo.png' }),
+    );
+    expect(tx.corporateContract.create).toHaveBeenCalledWith({
+      data: {
+        accountId: 'acc-1',
+        code: '1',
+        description: 'Acme Fields',
+        isActive: true,
+        companies: { create: { companyId: 'co-1', participationPercentage: 100 } },
+      },
+    });
   });
 
   it('forces the created user role to ADMIN (role is never taken from the request)', async () => {

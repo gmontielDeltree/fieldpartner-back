@@ -1,0 +1,39 @@
+meta {
+  name: Create Corporate Contract
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/corporate-contracts?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "CS-2026",
+    "description": "Sociedad de hecho campaña 2026",
+    "isActive": true,
+    "campaignId": "{{campaignId}}",
+    "companies": [
+      {
+        "companyId": "{{companyId}}",
+        "participationPercentage": 60,
+        "activity": "Siembra"
+      },
+      {
+        "companyId": "{{companyId2}}",
+        "participationPercentage": 40
+      }
+    ]
+  }
+}

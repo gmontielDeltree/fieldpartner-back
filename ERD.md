@@ -413,39 +413,37 @@ INACTIVE INACTIVE
     String fantasyName 
     String socialReason 
     String tributaryCode 
-    String address 
-    String phone 
-    String email 
+    String fiscalSituation "❓"
+    String email "❓"
+    String phone "❓"
+    String address "❓"
     String locality "❓"
     String province "❓"
     String zipCode "❓"
-    String website "❓"
-    String observation "❓"
-    String secondaryContact "❓"
-    String companyLogo "❓"
     String countryCode "❓"
-    String fiscalSituation "❓"
+    String website "❓"
+    String secondaryContact "❓"
+    String observation "❓"
+    String companyLogo "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "contracts_corporate" {
+  "corporate_contracts" {
     String id "🗝️"
+    String code 
     String description 
-    String status "❓"
-    Int totalCompany "❓"
+    Boolean isActive 
     DateTime createdAt 
     DateTime updatedAt 
     }
   
 
-  "company_contracts" {
+  "corporate_contract_companies" {
     String id "🗝️"
-    Float participationPercentage 
+    Decimal participationPercentage 
     String activity "❓"
-    DateTime createdAt 
-    DateTime updatedAt 
     }
   
 
@@ -826,7 +824,7 @@ INACTIVE INACTIVE
 
   "productive_units" {
     String id "🗝️"
-    String units "❓"
+    String name 
     String description "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -835,9 +833,6 @@ INACTIVE INACTIVE
 
   "productive_unit_fields" {
     String id "🗝️"
-    String fieldName "❓"
-    Float hectares "❓"
-    DateTime createdAt 
     }
   
 
@@ -989,11 +984,11 @@ INACTIVE INACTIVE
     "users" |o--|o "CurrencyCode" : "enum:currency"
     "user_menu_permissions" }o--|| "users" : "user"
     "user_menu_permissions" }o--|| "menu_modules" : "menuModule"
-    "companies" |o--|| "accounts" : "account"
-    "contracts_corporate" |o--|| "accounts" : "account"
-    "contracts_corporate" }o--|o "campaigns" : "campaign"
-    "company_contracts" }o--|| "companies" : "company"
-    "company_contracts" }o--|| "contracts_corporate" : "contract"
+    "companies" }o--|| "accounts" : "account"
+    "corporate_contracts" }o--|| "accounts" : "account"
+    "corporate_contracts" }o--|o "campaigns" : "campaign"
+    "corporate_contract_companies" }o--|| "corporate_contracts" : "contract"
+    "corporate_contract_companies" }o--|| "companies" : "company"
     "inputs" }o--|o "accounts" : "account"
     "inputs" }o--|o "countries" : "country"
     "inputs" |o--|o "inputs" : "replacement"
@@ -1074,8 +1069,7 @@ INACTIVE INACTIVE
     "purchase_order_items" }o--|| "inputs" : "input"
     "productive_units" }o--|| "accounts" : "account"
     "productive_unit_fields" }o--|| "productive_units" : "productiveUnit"
-    "productive_unit_fields" }o--|o "fields" : "field"
-    "productive_unit_fields" }o--|o "lots" : "lot"
+    "productive_unit_fields" }o--|| "fields" : "field"
     "contract_sale_cereals" }o--|| "accounts" : "account"
     "contract_sale_cereals" }o--|o "campaigns" : "campaign"
     "contract_sale_cereals" }o--|o "companies" : "company"
