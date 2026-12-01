@@ -1,0 +1,15 @@
+meta {
+  name: Get Exit Field
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/exit-fields/{{exitFieldId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}

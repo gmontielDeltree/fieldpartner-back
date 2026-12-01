@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { VehicleRepository } from './vehicle.repository';
@@ -6,7 +7,10 @@ import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehicleDto } from './dto/vehicle.dto';
 
-/** Vehicles of an account (KAN-72). Every operation is scoped to the caller (see account-scope). */
+/**
+ * Vehicles of an account (KAN-72). Every operation is scoped to the caller (see account-scope).
+ * Deleting one that a field exit still uses fails with 409.
+ */
 @Injectable()
 export class VehicleService {
   constructor(private readonly repository: VehicleRepository) {}
@@ -33,6 +37,14 @@ export class VehicleService {
 
   async remove(id: string, caller: Caller): Promise<VehicleDto> {
     await this.findOne(id, caller);
-    return this.repository.remove(id);
+    try {
+      return await this.repository.remove(id);
+    } catch (error) {
+      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use".
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new ConflictException(`Vehicle ${id} is used by other records`);
+      }
+      throw error;
+    }
   }
 }

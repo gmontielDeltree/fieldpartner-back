@@ -510,6 +510,7 @@ model User {
   menuPermissions UserMenuPermission[]
   stockMovements  StockMovement[]
   withdrawals     WithdrawalOrderWithdrawal[]
+  exitFields      ExitField[]
 
   @@map("users")
 }
@@ -1060,52 +1061,57 @@ model CropBalance {
   @@map("crop_balances")
 }
 
+/// Field exit (KAN-72): grain that leaves a deposit on a truck. It is created together with its
+/// outflow "Salida de Campo" of `netWeight` kg (sourceType FIELD_EXIT, sourceId = this id), in
+/// one transaction. The weights are the back's: net = gross − tare, kgNet = net − shrink.
+/// The destination is free text (the screen writes it, like the vehicle type).
 model ExitField {
-  id                    String             @id @default(uuid())
+  id                    String              @id @default(uuid())
   accountId             String
-  account               Account            @relation(fields: [accountId], references: [id])
-  campaignId            String?
-  campaign              Campaign?          @relation(fields: [campaignId], references: [id])
+  account               Account             @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  creationDate          DateTime            @db.Date
+  campaignId            String
+  campaign              Campaign            @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  zafra                 String              @default("")
   fieldId               String?
-  field                 Field?             @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  field                 Field?              @relation(fields: [fieldId], references: [id], onDelete: Restrict)
   lotId                 String?
-  lot                   Lot?               @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  cropId                String?
-  crop                  Crop?              @relation(fields: [cropId], references: [id])
-  depositId             String?
-  deposit               Deposit?           @relation(fields: [depositId], references: [id])
+  lot                   Lot?                @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  cropId                String
+  crop                  Crop                @relation(fields: [cropId], references: [id], onDelete: Restrict)
+  depositId             String
+  deposit               Deposit             @relation(fields: [depositId], references: [id], onDelete: Restrict)
   vehicleId             String?
-  vehicle               Vehicle?           @relation("ExitFieldChasis", fields: [vehicleId], references: [id])
+  vehicle               Vehicle?            @relation("ExitFieldChasis", fields: [vehicleId], references: [id], onDelete: Restrict)
   truckTrailerId        String?
-  truckTrailer          Vehicle?           @relation("ExitFieldTrailer", fields: [truckTrailerId], references: [id])
+  truckTrailer          Vehicle?            @relation("ExitFieldTrailer", fields: [truckTrailerId], references: [id], onDelete: Restrict)
   transportId           String?
-  transporter           SocialEntity?      @relation("EFTransporter", fields: [transportId], references: [id], onDelete: Restrict)
+  transporter           SocialEntity?       @relation("EFTransporter", fields: [transportId], references: [id], onDelete: Restrict)
   truckerId             String?
-  trucker               SocialEntity?      @relation("EFTrucker", fields: [truckerId], references: [id], onDelete: Restrict)
+  trucker               SocialEntity?       @relation("EFTrucker", fields: [truckerId], references: [id], onDelete: Restrict)
   harvesterId           String?
-  harvester             SocialEntity?      @relation("EFHarvester", fields: [harvesterId], references: [id], onDelete: Restrict)
-  destinationId         String?
-  destination           OriginDestination? @relation(fields: [destinationId], references: [id])
-  zafra                 String?
+  harvester             SocialEntity?       @relation("EFHarvester", fields: [harvesterId], references: [id], onDelete: Restrict)
+  destination           String?
   ticket                String?
   transportDocumentRef  String?
-  grossWeight           Float?
-  tareWeight            Float?
-  netWeight             Float?
-  location              String?
   additionalInformation String?
-  humidityPercentage    Float?
-  mermaPercentage       Float?
-  volatilePercentage    Float?
-  otherPercentage       Float?
-  totalMerma            Float?
-  kgNet                 Float?
-  creationDate          DateTime?
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
+  grossWeight           Decimal             @db.Decimal(18, 4)
+  tareWeight            Decimal             @default(0) @db.Decimal(18, 4)
+  netWeight             Decimal             @db.Decimal(18, 4)
+  humidityPercentage    Decimal             @default(0) @db.Decimal(7, 4)
+  mermaPercentage       Decimal             @default(0) @db.Decimal(7, 4)
+  volatilePercentage    Decimal             @default(0) @db.Decimal(7, 4)
+  otherPercentage       Decimal             @default(0) @db.Decimal(7, 4)
+  totalMerma            Decimal             @default(0) @db.Decimal(7, 4)
+  kgNet                 Decimal             @db.Decimal(18, 4)
+  userId                String?
+  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
   transportDocuments TransportDocument[]
 
+  @@index([accountId, creationDate])
   @@map("exit_fields")
 }
 
@@ -1209,7 +1215,6 @@ model OriginDestination {
   updatedAt     DateTime @updatedAt
 
   contractSaleCereals ContractSaleCereal[]
-  exitFields          ExitField[]
 
   @@map("origin_destinations")
 }

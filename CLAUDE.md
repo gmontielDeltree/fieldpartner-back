@@ -230,6 +230,16 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
   campaña de la orden y después el mayor disponible) o, si no hay, la de la línea con la campaña de la orden.
   Cantidades en `Decimal(18,4)`, números en la API. Arranca de cero, sin importador.
+- **Salidas de campo (KAN-72):** `/exit-fields` (`?campaignId=&cropId=&zafra=`); solo alta y lectura (no
+  hay PATCH ni DELETE: la salida ya sacó el grano, un error se corrige con un ajuste de stock). El alta es
+  **una** transacción: el documento + el egreso "Salida de Campo" del peso neto (`sourceType` `FIELD_EXIT`,
+  `sourceId` = id de la salida, `fieldId`/`lotId` como origen) de la fila CROP campaña + zafra + cultivo +
+  depósito, sin ubicación, vía `StockBusiness.moveWithin`. Sin stock y sin negativo, 409 `INSUFFICIENT_STOCK`
+  y no queda nada. Los pesos los calcula el back (`exit-field.rules.ts`): neto = bruto − tara (tara mayor o
+  neto 0 → 400 `INVALID_WEIGHT`), merma total = suma de porcentajes hasta 100, `kgNet` = neto − merma.
+  Campaña con zafras → la zafra es obligatoria y de la campaña (400 `ZAFRA_REQUIRED` / `INVALID_REFERENCE`).
+  El destino es **texto** (como el tipo de vehículo). Vehículos y terceros se validan contra la cuenta; las FK
+  a vehículos son `RESTRICT` y borrar un vehículo en uso da 409 desde `VehicleService`.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
