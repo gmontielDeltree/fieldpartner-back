@@ -60,6 +60,12 @@ export enum BusinessErrorCode {
   /** The order is already completed: nothing left to withdraw. */
   WITHDRAWAL_ORDER_COMPLETED = 'WITHDRAWAL_ORDER_COMPLETED',
 
+  // ── Field exits (KAN-72) ──────────────────────────────────────────────────
+  /** The campaign has zafras and the exit does not say which one. */
+  ZAFRA_REQUIRED             = 'ZAFRA_REQUIRED',
+  /** Tare above gross, or nothing left to take out (net weight 0). */
+  INVALID_WEIGHT             = 'INVALID_WEIGHT',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

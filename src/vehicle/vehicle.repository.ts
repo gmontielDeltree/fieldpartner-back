@@ -58,6 +58,7 @@ export class VehicleRepository {
     });
   }
 
+  /** P2003 when a field exit still points at it (the service turns it into 409). */
   remove(id: string): Promise<VehicleDto> {
     return this.prisma.vehicle.delete({ where: { id }, select: VEHICLE_SELECT });
   }

@@ -1,0 +1,42 @@
+meta {
+  name: Create Exit Field
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/exit-fields?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "creationDate": "2026-12-01",
+    "campaignId": "{{campaignId}}",
+    "zafra": "",
+    "cropId": "{{cropId}}",
+    "depositId": "{{depositId}}",
+    "transportId": "{{socialEntityId}}",
+    "destination": "Puerto Rosario",
+    "ticket": "T-0001",
+    "grossWeight": 30000,
+    "tareWeight": 12000,
+    "humidityPercentage": 2,
+    "mermaPercentage": 0.5
+  }
+}
+
+docs {
+  Crea la salida y descuenta del depósito el peso neto (bruto − tara) en la misma transacción.
+  Sin stock (y sin negativo en el depósito) → 409 INSUFFICIENT_STOCK y no queda nada.
+  Si la campaña tiene zafras, `zafra` es obligatoria (400 ZAFRA_REQUIRED).
+}

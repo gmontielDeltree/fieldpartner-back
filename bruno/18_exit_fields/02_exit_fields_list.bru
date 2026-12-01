@@ -1,0 +1,20 @@
+meta {
+  name: List Exit Fields
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/exit-fields?accountId={{accountId}}&campaignId={{campaignId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+  campaignId: {{campaignId}}
+}
+
+headers {
+  Content-Type: application/json
+}

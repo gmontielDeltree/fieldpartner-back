@@ -704,21 +704,21 @@ INACTIVE INACTIVE
 
   "exit_fields" {
     String id "🗝️"
-    String zafra "❓"
+    DateTime creationDate 
+    String zafra 
+    String destination "❓"
     String ticket "❓"
     String transportDocumentRef "❓"
-    Float grossWeight "❓"
-    Float tareWeight "❓"
-    Float netWeight "❓"
-    String location "❓"
     String additionalInformation "❓"
-    Float humidityPercentage "❓"
-    Float mermaPercentage "❓"
-    Float volatilePercentage "❓"
-    Float otherPercentage "❓"
-    Float totalMerma "❓"
-    Float kgNet "❓"
-    DateTime creationDate "❓"
+    Decimal grossWeight 
+    Decimal tareWeight 
+    Decimal netWeight 
+    Decimal humidityPercentage 
+    Decimal mermaPercentage 
+    Decimal volatilePercentage 
+    Decimal otherPercentage 
+    Decimal totalMerma 
+    Decimal kgNet 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -1042,17 +1042,17 @@ INACTIVE INACTIVE
     "crop_balances" }o--|| "campaigns" : "campaign"
     "crop_balances" }o--|| "crops" : "crop"
     "exit_fields" }o--|| "accounts" : "account"
-    "exit_fields" }o--|o "campaigns" : "campaign"
+    "exit_fields" }o--|| "campaigns" : "campaign"
     "exit_fields" }o--|o "fields" : "field"
     "exit_fields" }o--|o "lots" : "lot"
-    "exit_fields" }o--|o "crops" : "crop"
-    "exit_fields" }o--|o "deposits" : "deposit"
+    "exit_fields" }o--|| "crops" : "crop"
+    "exit_fields" }o--|| "deposits" : "deposit"
     "exit_fields" }o--|o "vehicles" : "vehicle"
     "exit_fields" }o--|o "vehicles" : "truckTrailer"
     "exit_fields" }o--|o "social_entities" : "transporter"
     "exit_fields" }o--|o "social_entities" : "trucker"
     "exit_fields" }o--|o "social_entities" : "harvester"
-    "exit_fields" }o--|o "origin_destinations" : "destination"
+    "exit_fields" }o--|o "users" : "user"
     "withdrawal_orders" }o--|| "accounts" : "account"
     "withdrawal_orders" |o--|| "WithdrawalOrderType" : "enum:orderType"
     "withdrawal_orders" |o--|| "WithdrawalState" : "enum:state"
