@@ -1,0 +1,22 @@
+meta {
+  name: Update Company
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/companies/{{companyId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "3415550000",
+    "website": null
+  }
+}

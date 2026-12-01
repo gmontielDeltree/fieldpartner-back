@@ -66,6 +66,10 @@ export enum BusinessErrorCode {
   /** Tare above gross, or nothing left to take out (net weight 0). */
   INVALID_WEIGHT             = 'INVALID_WEIGHT',
 
+  // ── Corporate contracts (KAN-73) ──────────────────────────────────────────
+  /** The companies of a corporate contract add up to more than 100 %. */
+  PARTICIPATION_EXCEEDED     = 'PARTICIPATION_EXCEEDED',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

@@ -31,6 +31,9 @@ import { SocialEntityModule } from './social-entity/social-entity.module';
 import { PurchaseOrderModule } from './purchase-order/purchase-order.module';
 import { WithdrawalOrderModule } from './withdrawal-order/withdrawal-order.module';
 import { ExitFieldModule } from './exit-field/exit-field.module';
+import { CompanyModule } from './company/company.module';
+import { CorporateContractModule } from './corporate-contract/corporate-contract.module';
+import { ProductiveUnitModule } from './productive-unit/productive-unit.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -74,6 +77,9 @@ import { UsersModule } from './users/users.module';
     PurchaseOrderModule,
     WithdrawalOrderModule,
     ExitFieldModule,
+    CompanyModule,
+    CorporateContractModule,
+    ProductiveUnitModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

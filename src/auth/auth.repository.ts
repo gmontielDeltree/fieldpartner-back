@@ -32,7 +32,8 @@ export const LOGIN_USER_SELECT = {
           denomination: true,
           countryCode:  true,
           currency:     true,
-          company:      { select: { companyLogo: true } },
+          // The account's first company (created with it) carries the account logo.
+          companies:    { select: { companyLogo: true }, orderBy: { createdAt: 'asc' }, take: 1 },
         },
       },
     },

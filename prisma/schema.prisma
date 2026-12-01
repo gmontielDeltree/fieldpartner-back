@@ -439,8 +439,8 @@ model Account {
   updatedAt                DateTime        @updatedAt
 
   licences            Licence[]
-  company             Company?
-  contractCorporate   ContractCorporate?
+  companies           Company[]
+  corporateContracts  CorporateContract[]
   zones               Zone[]
   deposits            Deposit[]
   fields              Field[]
@@ -532,63 +532,71 @@ model UserMenuPermission {
 
 // ─── Cat A only ─────────────────────────────────────────────────────────────
 
+/// A company ("sociedad") of the account (KAN-73): the legal entities that sign contracts and
+/// appear on documents. The CUIT is unique per account. The logo is a file already uploaded to
+/// storage, as `{originalName, uniqueName}`.
 model Company {
   id               String   @id @default(uuid())
-  accountId        String   @unique
+  accountId        String
   account          Account  @relation(fields: [accountId], references: [id])
   fantasyName      String
   socialReason     String
   tributaryCode    String
-  address          String
-  phone            String
-  email            String
+  fiscalSituation  String?
+  email            String?
+  phone            String?
+  address          String?
   locality         String?
   province         String?
   zipCode          String?
-  website          String?
-  observation      String?
-  secondaryContact String?
-  companyLogo      String?
   countryCode      String?
-  fiscalSituation  String?
+  website          String?
+  secondaryContact String?
+  observation      String?
+  companyLogo      String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  companyContracts    CompanyContract[]
+  corporateContracts  CorporateContractCompany[]
   contractSaleCereals ContractSaleCereal[]
 
+  @@unique([accountId, tributaryCode])
   @@map("companies")
 }
 
-model ContractCorporate {
-  id           String    @id @default(uuid())
-  accountId    String    @unique
-  account      Account   @relation(fields: [accountId], references: [id])
-  campaignId   String?
-  campaign     Campaign? @relation(fields: [campaignId], references: [id])
-  description  String
-  status       String?
-  totalCompany Int?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+/// A corporate contract (KAN-73): which companies of the account take part, and with what
+/// percentage, for a campaign. `code` is the contract id the user types, unique per account.
+/// The companies are child rows replaced whole on update; their percentages add up to 100 at most.
+model CorporateContract {
+  id          String    @id @default(uuid())
+  accountId   String
+  account     Account   @relation(fields: [accountId], references: [id])
+  code        String
+  description String
+  isActive    Boolean   @default(false)
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  companyContracts CompanyContract[]
+  companies CorporateContractCompany[]
 
-  @@map("contracts_corporate")
+  @@unique([accountId, code])
+  @@map("corporate_contracts")
 }
 
-model CompanyContract {
+model CorporateContractCompany {
   id                      String            @id @default(uuid())
-  companyId               String
-  company                 Company           @relation(fields: [companyId], references: [id])
   contractId              String
-  contract                ContractCorporate @relation(fields: [contractId], references: [id])
-  participationPercentage Float
+  contract                CorporateContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  companyId               String
+  company                 Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  participationPercentage Decimal           @db.Decimal(7, 4)
   activity                String?
-  createdAt               DateTime          @default(now())
-  updatedAt               DateTime          @updatedAt
 
-  @@map("company_contracts")
+  @@unique([contractId, companyId])
+  @@index([companyId])
+  @@map("corporate_contract_companies")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -799,11 +807,10 @@ model Lot {
   createdAt        DateTime                                   @default(now())
   updatedAt        DateTime                                   @updatedAt
 
-  derivedLots          Lot[]                 @relation("LotSource")
-  stockMovements       StockMovement[]
-  exitFields           ExitField[]
-  productiveUnitFields ProductiveUnitField[]
-  campaignExpenses     CampaignExpense[]
+  derivedLots      Lot[]             @relation("LotSource")
+  stockMovements   StockMovement[]
+  exitFields       ExitField[]
+  campaignExpenses CampaignExpense[]
 
   @@index([fieldId])
   @@index([layoutId])
@@ -836,7 +843,7 @@ model Campaign {
   transportDocuments  TransportDocument[]
   certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
-  corporateContracts  ContractCorporate[]
+  corporateContracts  CorporateContract[]
 
   @@map("campaigns")
 }
@@ -1066,48 +1073,48 @@ model CropBalance {
 /// one transaction. The weights are the back's: net = gross − tare, kgNet = net − shrink.
 /// The destination is free text (the screen writes it, like the vehicle type).
 model ExitField {
-  id                    String              @id @default(uuid())
+  id                    String        @id @default(uuid())
   accountId             String
-  account               Account             @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  creationDate          DateTime            @db.Date
+  account               Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  creationDate          DateTime      @db.Date
   campaignId            String
-  campaign              Campaign            @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  zafra                 String              @default("")
+  campaign              Campaign      @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  zafra                 String        @default("")
   fieldId               String?
-  field                 Field?              @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  field                 Field?        @relation(fields: [fieldId], references: [id], onDelete: Restrict)
   lotId                 String?
-  lot                   Lot?                @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  lot                   Lot?          @relation(fields: [lotId], references: [id], onDelete: Restrict)
   cropId                String
-  crop                  Crop                @relation(fields: [cropId], references: [id], onDelete: Restrict)
+  crop                  Crop          @relation(fields: [cropId], references: [id], onDelete: Restrict)
   depositId             String
-  deposit               Deposit             @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  deposit               Deposit       @relation(fields: [depositId], references: [id], onDelete: Restrict)
   vehicleId             String?
-  vehicle               Vehicle?            @relation("ExitFieldChasis", fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicle               Vehicle?      @relation("ExitFieldChasis", fields: [vehicleId], references: [id], onDelete: Restrict)
   truckTrailerId        String?
-  truckTrailer          Vehicle?            @relation("ExitFieldTrailer", fields: [truckTrailerId], references: [id], onDelete: Restrict)
+  truckTrailer          Vehicle?      @relation("ExitFieldTrailer", fields: [truckTrailerId], references: [id], onDelete: Restrict)
   transportId           String?
-  transporter           SocialEntity?       @relation("EFTransporter", fields: [transportId], references: [id], onDelete: Restrict)
+  transporter           SocialEntity? @relation("EFTransporter", fields: [transportId], references: [id], onDelete: Restrict)
   truckerId             String?
-  trucker               SocialEntity?       @relation("EFTrucker", fields: [truckerId], references: [id], onDelete: Restrict)
+  trucker               SocialEntity? @relation("EFTrucker", fields: [truckerId], references: [id], onDelete: Restrict)
   harvesterId           String?
-  harvester             SocialEntity?       @relation("EFHarvester", fields: [harvesterId], references: [id], onDelete: Restrict)
+  harvester             SocialEntity? @relation("EFHarvester", fields: [harvesterId], references: [id], onDelete: Restrict)
   destination           String?
   ticket                String?
   transportDocumentRef  String?
   additionalInformation String?
-  grossWeight           Decimal             @db.Decimal(18, 4)
-  tareWeight            Decimal             @default(0) @db.Decimal(18, 4)
-  netWeight             Decimal             @db.Decimal(18, 4)
-  humidityPercentage    Decimal             @default(0) @db.Decimal(7, 4)
-  mermaPercentage       Decimal             @default(0) @db.Decimal(7, 4)
-  volatilePercentage    Decimal             @default(0) @db.Decimal(7, 4)
-  otherPercentage       Decimal             @default(0) @db.Decimal(7, 4)
-  totalMerma            Decimal             @default(0) @db.Decimal(7, 4)
-  kgNet                 Decimal             @db.Decimal(18, 4)
+  grossWeight           Decimal       @db.Decimal(18, 4)
+  tareWeight            Decimal       @default(0) @db.Decimal(18, 4)
+  netWeight             Decimal       @db.Decimal(18, 4)
+  humidityPercentage    Decimal       @default(0) @db.Decimal(7, 4)
+  mermaPercentage       Decimal       @default(0) @db.Decimal(7, 4)
+  volatilePercentage    Decimal       @default(0) @db.Decimal(7, 4)
+  otherPercentage       Decimal       @default(0) @db.Decimal(7, 4)
+  totalMerma            Decimal       @default(0) @db.Decimal(7, 4)
+  kgNet                 Decimal       @db.Decimal(18, 4)
   userId                String?
-  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  user                  User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   transportDocuments TransportDocument[]
 
@@ -1281,17 +1288,20 @@ model PurchaseOrderItem {
   @@map("purchase_order_items")
 }
 
+/// A productive unit of the account (KAN-73): a named group of fields. The fields are child rows
+/// replaced whole on update; name and hectares come from the field itself.
 model ProductiveUnit {
   id          String   @id @default(uuid())
   accountId   String
   account     Account  @relation(fields: [accountId], references: [id])
-  units       String?
+  name        String
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   fields ProductiveUnitField[]
 
+  @@index([accountId])
   @@map("productive_units")
 }
 
@@ -1299,14 +1309,11 @@ model ProductiveUnitField {
   id               String         @id @default(uuid())
   productiveUnitId String
   productiveUnit   ProductiveUnit @relation(fields: [productiveUnitId], references: [id], onDelete: Cascade)
-  fieldId          String?
-  field            Field?         @relation(fields: [fieldId], references: [id], onDelete: Restrict)
-  lotId            String?
-  lot              Lot?           @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  fieldName        String?
-  hectares         Float?
-  createdAt        DateTime       @default(now())
+  fieldId          String
+  field            Field          @relation(fields: [fieldId], references: [id], onDelete: Restrict)
 
+  @@unique([productiveUnitId, fieldId])
+  @@index([fieldId])
   @@map("productive_unit_fields")
 }
 

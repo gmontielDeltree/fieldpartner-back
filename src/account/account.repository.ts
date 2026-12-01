@@ -6,7 +6,7 @@ import { AccountSummaryDto, LicenceSummaryDto } from './dto/account-summary.dto'
 import { ACCOUNT_DETAIL_SELECT, AccountDetailDto, toAccountDetail } from './dto/account-detail.dto';
 
 const INCLUDE_DETAIL = {
-  company: true,
+  companies: { orderBy: { createdAt: 'asc' }, take: 1 },
   licences: { select: { id: true, status: true, startDate: true, endDate: true } },
 } as const;
 

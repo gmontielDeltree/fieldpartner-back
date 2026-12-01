@@ -240,6 +240,17 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   Campaña con zafras → la zafra es obligatoria y de la campaña (400 `ZAFRA_REQUIRED` / `INVALID_REFERENCE`).
   El destino es **texto** (como el tipo de vehículo). Vehículos y terceros se validan contra la cuenta; las FK
   a vehículos son `RESTRICT` y borrar un vehículo en uso da 409 desde `VehicleService`.
+- **Sociedades, contratos societarios y unidades productivas (KAN-73):** `/companies`,
+  `/corporate-contracts` (`?code=`) y `/productive-units`, con el scoping de `src/zone/`. Una cuenta
+  tiene **varias** sociedades (CUIT único por cuenta); la primera es la que se crea con la cuenta
+  (Cat A) y es la que devuelven el detalle de la cuenta (`company`) y el login (`accountLogo`).
+  El logo es el nombre del archivo (`companyLogo`, texto). El contrato societario tiene un código
+  que escribe el usuario (único por cuenta e inmutable) y sus sociedades con el porcentaje (filas
+  hijas que se reemplazan enteras en la misma escritura; cada una una vez, mayor a 0 y en total
+  hasta 100 → 400 `PARTICIPATION_EXCEEDED`). El alta de una cuenta Cat A crea además el contrato
+  `1` con su sociedad al 100 %. La unidad productiva agrupa campos de la cuenta (nombre y hectáreas
+  salen del campo); un campo archivado puede quedar en la unidad pero no agregarse. Sociedades,
+  campañas y campos se validan contra la cuenta; borrar una sociedad en uso da 409.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

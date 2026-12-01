@@ -1,0 +1,31 @@
+meta {
+  name: Create Company
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/companies?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "fantasyName": "Agro Norte",
+    "socialReason": "Agro Norte SA",
+    "tributaryCode": "30711111111",
+    "fiscalSituation": "Responsable Inscripto",
+    "email": "admin@agronorte.example",
+    "countryCode": "AR",
+    "companyLogo": "logo-agronorte.png"
+  }
+}

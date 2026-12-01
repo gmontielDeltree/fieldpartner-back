@@ -94,7 +94,6 @@ export class LotLayoutRepository {
     const counts = await Promise.all([
       this.prisma.stockMovement.count({ where: { lot } }),
       this.prisma.exitField.count({ where: { lot } }),
-      this.prisma.productiveUnitField.count({ where: { lot } }),
       this.prisma.campaignExpense.count({ where: { lot } }),
     ]);
     return counts.reduce((a, b) => a + b, 0);

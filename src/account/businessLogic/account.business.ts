@@ -164,19 +164,14 @@ export class AccountBusiness {
             },
           });
 
-          const contract = await tx.contractCorporate.create({
+          // The account's first corporate contract: its company with 100 % (KAN-73).
+          await tx.corporateContract.create({
             data: {
               accountId: account.id,
+              code: '1',
               description: dto.denomination,
-              status: 'ACTIVE',
-            },
-          });
-
-          await tx.companyContract.create({
-            data: {
-              companyId: company.id,
-              contractId: contract.id,
-              participationPercentage: 100,
+              isActive: true,
+              companies: { create: { companyId: company.id, participationPercentage: 100 } },
             },
           });
 

@@ -91,12 +91,11 @@ export class LotRepository {
     await db.lot.delete({ where: { id }, select: { id: true } });
   }
 
-  /** Records that point at the lot (stock movements, exits, PU, expenses). */
+  /** Records that point at the lot (stock movements, exits, expenses). */
   async countReferences(id: string, db: Db): Promise<number> {
     const counts = await Promise.all([
       db.stockMovement.count({ where: { lotId: id } }),
       db.exitField.count({ where: { lotId: id } }),
-      db.productiveUnitField.count({ where: { lotId: id } }),
       db.campaignExpense.count({ where: { lotId: id } }),
     ]);
     return counts.reduce((a, b) => a + b, 0);
