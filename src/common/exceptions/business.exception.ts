@@ -74,6 +74,10 @@ export enum BusinessErrorCode {
   /** The delivery dates of a sale contract add up to more kg than the contract. */
   DELIVERY_EXCEEDS_CONTRACT  = 'DELIVERY_EXCEEDS_CONTRACT',
 
+  // ── Transport documents (KAN-73) ──────────────────────────────────────────
+  /** The transport document is in a deposit certificate (DELIVERED): it can no longer change. */
+  TRANSPORT_DOCUMENT_DELIVERED = 'TRANSPORT_DOCUMENT_DELIVERED',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

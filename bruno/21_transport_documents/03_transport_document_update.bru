@@ -1,0 +1,22 @@
+meta {
+  name: Update Transport Document
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/transport-documents/{{transportDocumentId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "tareKg": 11800,
+    "observations": "Tara corregida en balanza"
+  }
+}

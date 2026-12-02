@@ -1,0 +1,37 @@
+meta {
+  name: Create Transport Document
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/transport-documents?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "documentNumber": "0001-00000001",
+    "issueDate": "2026-12-02",
+    "expirationDate": "2026-12-12",
+    "companyId": "{{companyId}}",
+    "exitFieldId": "{{exitFieldId}}",
+    "contractId": "{{saleContractId}}",
+    "estimatedKg": 30000,
+    "grossKg": 42000,
+    "tareKg": 12000,
+    "buyerTaxCode": "30-11111111-1",
+    "transporterTaxCode": "20-22222222-2",
+    "vehicleChassisId": "{{vehicleId}}",
+    "freightType": "Flete a Pagar"
+  }
+}

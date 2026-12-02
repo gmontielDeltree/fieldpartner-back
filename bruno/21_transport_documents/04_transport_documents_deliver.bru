@@ -1,0 +1,21 @@
+meta {
+  name: Deliver Transport Documents
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/transport-documents/deliver
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "ids": ["{{transportDocumentId}}"]
+  }
+}

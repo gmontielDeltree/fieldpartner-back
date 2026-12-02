@@ -168,6 +168,14 @@ MODAL MODAL
 INACTIVE INACTIVE
         }
     
+
+
+        TransportDocumentStatus {
+            GENERATED GENERATED
+ISSUED ISSUED
+DELIVERED DELIVERED
+        }
+    
   "countries" {
     String id "🗝️"
     String code 
@@ -877,25 +885,57 @@ INACTIVE INACTIVE
 
   "transport_documents" {
     String id "🗝️"
-    String billNumber "❓"
-    DateTime issueDate "❓"
+    String documentNumber 
+    DateTime issueDate 
     DateTime expirationDate "❓"
     String ctgNumber "❓"
-    Float tariff "❓"
+    String tariff "❓"
+    String entityCategoryCode "❓"
     String generatorTaxCode "❓"
-    Float estimatedKg "❓"
-    Float grossKg "❓"
-    Float taraKg "❓"
-    Float netKg "❓"
+    String generatorZipCode "❓"
+    String exitFieldZipCode "❓"
+    String onccaOperatorNumber "❓"
+    String onccaPlantNumber "❓"
+    String primarySenderTaxCode "❓"
+    String secondarySenderTaxCode "❓"
+    String secondarySender2TaxCode "❓"
+    String matTaxCode "❓"
+    String primarySaleBrokerTaxCode "❓"
+    String secondarySaleBrokerTaxCode "❓"
+    String deliveryRepresentativeTaxCode "❓"
+    String receiverRepresentativeTaxCode "❓"
+    Decimal estimatedKg 
+    Decimal grossKg 
+    Decimal tareKg 
+    Decimal netKg 
+    String buyerTaxCode "❓"
+    String quotaAssignerTaxCode "❓"
+    String quotaNumber "❓"
+    DateTime quotaDate "❓"
+    String recipientTaxCode "❓"
+    Boolean isField 
+    String recipientField "❓"
+    String recipientLot "❓"
+    String destinationTaxCode "❓"
+    String destinationAddress "❓"
+    String destinationLocality "❓"
+    String destinationZipCode "❓"
+    String destinationProvince "❓"
     String transporterTaxCode "❓"
     String transporterBusinessName "❓"
     String driverTaxCode "❓"
-    Float kmToTravel "❓"
+    String driverBusinessName "❓"
+    Decimal kmToTravel "❓"
     String freightType "❓"
-    Float referenceRate "❓"
+    Decimal referenceRate "❓"
+    Decimal rateTT "❓"
+    String packaging "❓"
+    String quality "❓"
     DateTime departureDate "❓"
-    String contractSaleNumber "❓"
-    String status "❓"
+    String freightPayerTaxCode "❓"
+    String freightIntermediaryTaxCode "❓"
+    String observations "❓"
+    TransportDocumentStatus status 
     String fileName "❓"
     DateTime createdAt 
     DateTime updatedAt 
@@ -1082,12 +1122,13 @@ INACTIVE INACTIVE
     "contract_sale_cereals" |o--|| "CurrencyCode" : "enum:currency"
     "contract_delivery_dates" }o--|| "contract_sale_cereals" : "contract"
     "transport_documents" }o--|| "accounts" : "account"
-    "transport_documents" }o--|o "campaigns" : "campaign"
-    "transport_documents" }o--|o "contract_sale_cereals" : "contract"
-    "transport_documents" }o--|o "exit_fields" : "exitField"
-    "transport_documents" }o--|o "vehicles" : "vehicleChasis"
+    "transport_documents" }o--|| "companies" : "company"
+    "transport_documents" }o--|| "exit_fields" : "exitField"
+    "transport_documents" }o--|| "contract_sale_cereals" : "contract"
+    "transport_documents" }o--|o "vehicles" : "vehicleChassis"
     "transport_documents" }o--|o "vehicles" : "vehicleTrailer1"
     "transport_documents" }o--|o "vehicles" : "vehicleTrailer2"
+    "transport_documents" |o--|| "TransportDocumentStatus" : "enum:status"
     "certificate_deposits" }o--|| "accounts" : "account"
     "certificate_deposits" }o--|o "campaigns" : "campaign"
     "certificate_deposits" }o--|o "crops" : "crop"

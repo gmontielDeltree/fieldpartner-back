@@ -264,6 +264,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   el back; la moneda, si no viene, es la de la cuenta. Sociedad, campaña, destino y terceros se validan contra la
   cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: sale de
   los certificados (fase 4). Arranca de cero, sin importador.
+- **Cartas de porte (KAN-73):** `/transport-documents` (`?documentNumber=`, `?contractId=`), `PATCH /transport-documents/:id`
+  y `POST /transport-documents/deliver` (`{ids}`); no hay DELETE. El número es único por cuenta (P2002 → 409). Sociedad,
+  salida de campo, contrato de venta y vehículos son FK de la cuenta (`RESTRICT`: borrar un vehículo o una sociedad en uso
+  da 409); la categoría es un código de `entity_categories`; los CUIT y datos del formulario de AFIP quedan como texto.
+  El neto lo calcula el back (bruto − tara; tara mayor → 400 `INVALID_WEIGHT`). Nace `GENERATED` y el body no trae el
+  estado: `deliver` pasa las cartas de un certificado a `DELIVERED`, todas o ninguna (una ya entregada → 409
+  `TRANSPORT_DOCUMENT_DELIVERED` con `details.documentNumbers`), y una entregada ya no se edita (409). La edición y la
+  entrega bloquean las filas (`FOR UPDATE`, la entrega en orden de id). `TransportDocumentBusiness.deliverWithin` corre
+  en la transacción del que llama (el certificado de la fase 4). Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
