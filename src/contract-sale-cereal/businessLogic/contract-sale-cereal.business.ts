@@ -129,10 +129,10 @@ export class ContractSaleCerealBusiness {
       const campaignId = dto.campaignId ?? before.campaignId;
       const campaign = await this.contracts.campaignOf(owner, campaignId, tx);
       if (!campaign) throw invalidReference('La campaña indicada');
-      // Changing the campaign without a zafra leaves the contract without zafra.
+      // Without a zafra in the body: the same campaign keeps its zafra, another one goes without.
       const zafra = contractZafra(
         campaign.zafras,
-        dto.zafra !== undefined || dto.campaignId !== undefined ? dto.zafra : before.zafra,
+        dto.zafra !== undefined ? dto.zafra : campaign.id === before.campaignId ? before.zafra : '',
       );
       await this.assertReferences(owner, dto, tx);
 
