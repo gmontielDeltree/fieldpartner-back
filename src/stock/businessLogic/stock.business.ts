@@ -4,7 +4,6 @@ import { randomUUID } from 'crypto';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LockedStock, MovementRecord, StockRepository } from '../stock.repository';
-import { CommitCropDto, CropBalanceDto, DeliverCropDto } from '../dto/crop-balance.dto';
 import {
   CreateStockMovementDto,
   CreateStockTransferDto,
@@ -175,16 +174,6 @@ export class StockBusiness {
     return this.apply(accountId, userId, changes, info, null, tx);
   }
 
-  /** Committed grain by hand (`POST /crop-balances/commit`). Sale contracts commit with `commitCropWithin`. */
-  commitCrop(accountId: string, dto: CommitCropDto): Promise<CropBalanceDto> {
-    return this.changeCropBalance(accountId, dto, (amounts) => commitCrop(amounts, toDecimal(dto.deltaKg)));
-  }
-
-  /** Delivered grain of deposit certificates: it also leaves the committed amount. */
-  deliverCrop(accountId: string, dto: DeliverCropDto): Promise<CropBalanceDto> {
-    return this.changeCropBalance(accountId, dto, (amounts) => deliverCrop(amounts, toDecimal(dto.kg)));
-  }
-
   /**
    * Committed grain of sale contracts (KAN-73), inside the caller's transaction: each change
    * adds (or takes, when negative) kg to the committed amount of its campaign + zafra + crop.
@@ -340,24 +329,5 @@ export class StockBusiness {
         HttpStatus.BAD_REQUEST,
       );
     }
-  }
-
-  private changeCropBalance(
-    accountId: string,
-    dto: { campaignId: string; zafra?: string; cropId: string },
-    change: (amounts: CropAmounts) => CropAmounts,
-  ): Promise<CropBalanceDto> {
-    const key = { campaignId: dto.campaignId, zafra: (dto.zafra ?? '').trim(), cropId: dto.cropId };
-    return this.prisma.$transaction(async (tx) => {
-      const [campaigns, crops] = await Promise.all([
-        this.stocks.campaignsOf(accountId, [key.campaignId], tx),
-        this.stocks.cropsIn([key.cropId], tx),
-      ]);
-      if (!campaigns.length) throw invalidReference('La campaña indicada');
-      if (!crops.length) throw invalidReference('El cultivo indicado');
-      const { id, ...amounts } = await this.stocks.lockCropBalance(accountId, key, tx);
-      const row = await this.stocks.updateCropBalance(id, change(amounts), tx);
-      return { ...row, committedKg: row.committedKg.toNumber(), deliveredKg: row.deliveredKg.toNumber() };
-    });
   }
 }

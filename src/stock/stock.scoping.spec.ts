@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { Caller } from '../auth/roles.guard';
 import { ROLES_KEY } from '../auth/roles.decorator';
 import { ACCOUNT_DATA_ROLES } from '../auth/account-scope';
-import { CropBalanceController, StockController, StockMovementController } from './stock.controller';
+import { StockController, StockMovementController } from './stock.controller';
 import { StockService } from './stock.service';
 
 const generalAdmin: Caller = { id: 'u0', role: UserRole.GENERAL_ADMIN, accountId: null };
@@ -37,7 +37,7 @@ describe('Stock (account scoping)', () => {
 
   it('every controller requires a role of per-account data', () => {
     const reflector = new Reflector();
-    for (const controller of [StockController, StockMovementController, CropBalanceController]) {
+    for (const controller of [StockController, StockMovementController]) {
       expect(reflector.get(ROLES_KEY, controller)).toEqual(ACCOUNT_DATA_ROLES);
     }
   });
@@ -56,9 +56,6 @@ describe('Stock (account scoping)', () => {
     await service.move(generalAdmin, movement, 'acc-9');
     expect(business.move).toHaveBeenLastCalledWith('acc-9', 'u0', movement);
     expect(() => service.reserve(admin, { lines: [] }, 'acc-2')).toThrow(ForbiddenException);
-    expect(() => service.commitCrop(admin, { campaignId: 'c', cropId: 'x', deltaKg: 1 }, 'acc-2')).toThrow(
-      ForbiddenException,
-    );
   });
 
   it('crop summary joins the deposit totals with committed and delivered', async () => {

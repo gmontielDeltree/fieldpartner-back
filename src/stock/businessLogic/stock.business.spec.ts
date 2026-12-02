@@ -160,19 +160,6 @@ describe('StockBusiness', () => {
     expect(repo.insertMovements).not.toHaveBeenCalled();
   });
 
-  it('delivering grain moves it from committed to delivered', async () => {
-    const result = await business.deliverCrop('acc-1', { campaignId: 'c1', cropId: 'soja', kg: 30 });
-    expect(repo.lockCropBalance).toHaveBeenCalledWith('acc-1', { campaignId: 'c1', zafra: '', cropId: 'soja' }, tx);
-    expect(result).toEqual(expect.objectContaining({ committedKg: 70, deliveredKg: 30 }));
-  });
-
-  it('a crop balance needs a campaign of the account', async () => {
-    repo.campaignsOf.mockResolvedValue([]);
-    expect(await codeOf(business.commitCrop('acc-1', { campaignId: 'c9', cropId: 'soja', deltaKg: 10 }))).toBe(
-      'INVALID_REFERENCE',
-    );
-  });
-
   it('KAN-73: commitCropWithin adds up the changes of one balance and locks the balances in key order', async () => {
     await business.commitCropWithin(tx as any, 'acc-1', [
       { campaignId: 'c2', cropId: 'soja', deltaKg: -40 },

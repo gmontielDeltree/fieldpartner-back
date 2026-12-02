@@ -5,7 +5,6 @@ import { Roles } from '../auth/roles.decorator';
 import { ACCOUNT_DATA_ROLES } from '../auth/account-scope';
 import { AccountScopeQueryDto } from '../common/dto/account-scope-query.dto';
 import { StockService } from './stock.service';
-import { CommitCropDto, DeliverCropDto } from './dto/crop-balance.dto';
 import {
   CreateStockMovementDto,
   CreateStockTransferDto,
@@ -71,24 +70,5 @@ export class StockMovementController {
     @Req() req: CallerRequest,
   ) {
     return this.stockService.transform(req.caller, dto, query.accountId);
-  }
-}
-
-@Controller('crop-balances')
-@UseGuards(RolesGuard)
-@Roles(...ACCOUNT_DATA_ROLES)
-export class CropBalanceController {
-  constructor(private readonly stockService: StockService) {}
-
-  /** Sale contracts: commit (positive) or uncommit (negative) grain. */
-  @Post('commit')
-  commit(@Body() dto: CommitCropDto, @Query() query: AccountScopeQueryDto, @Req() req: CallerRequest) {
-    return this.stockService.commitCrop(req.caller, dto, query.accountId);
-  }
-
-  /** Deposit certificates: delivered grain. */
-  @Post('deliver')
-  deliver(@Body() dto: DeliverCropDto, @Query() query: AccountScopeQueryDto, @Req() req: CallerRequest) {
-    return this.stockService.deliverCrop(req.caller, dto, query.accountId);
   }
 }
