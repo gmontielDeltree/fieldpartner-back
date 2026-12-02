@@ -1,0 +1,28 @@
+meta {
+  name: Create Activity (planned)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/activities
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cycleId": "{{cropCycleId}}",
+    "type": "SOWING",
+    "date": "2026-11-01",
+    "hectares": 40,
+    "estimatedYield": 3.5,
+    "sowing": { "targetDensity": 300000, "sowingType": "directa" },
+    "supplies": [{ "inputId": "{{inputId}}", "dosePerHa": 2, "unitPrice": 10, "depositId": "{{depositId}}" }],
+    "services": [{ "laborServiceId": "{{laborServiceId}}", "units": 40, "unitPrice": 12.5 }]
+  }
+}

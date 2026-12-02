@@ -239,6 +239,7 @@ model Crop {
   exitFields          ExitField[]
   contractSaleCereals ContractSaleCereal[]
   campaignExpenses    CampaignExpense[]
+  cropCycles          CropCycle[]
 
   @@map("crops")
 }
@@ -464,6 +465,8 @@ model Account {
   transportDocuments  TransportDocument[]
   certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
+  cropCycles          CropCycle[]
+  activities          Activity[]
 
   @@map("accounts")
 }
@@ -648,6 +651,8 @@ model Input {
   stocks               Stock[]
   purchaseOrderItems   PurchaseOrderItem[]
   withdrawalOrderItems WithdrawalOrderItem[]
+  cropCyclePrices      CropCycleSupplyPrice[]
+  activitySupplies     ActivitySupply[]
 
   @@map("inputs")
 }
@@ -715,6 +720,7 @@ model Deposit {
   stocks               Stock[]
   exitFields           ExitField[]
   withdrawalOrderItems WithdrawalOrderItem[]
+  activitySupplies     ActivitySupply[]
 
   @@map("deposits")
 }
@@ -811,6 +817,7 @@ model Lot {
   stockMovements   StockMovement[]
   exitFields       ExitField[]
   campaignExpenses CampaignExpense[]
+  cropCycles       CropCycle[]
 
   @@index([fieldId])
   @@index([layoutId])
@@ -843,6 +850,7 @@ model Campaign {
   certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
   corporateContracts  CorporateContract[]
+  cropCycles          CropCycle[]
 
   @@map("campaigns")
 }
@@ -887,6 +895,7 @@ model Vehicle {
   transportDocsChasis   TransportDocument[]    @relation("TDChasis")
   transportDocsTrailer1 TransportDocument[]    @relation("TDTrailer1")
   transportDocsTrailer2 TransportDocument[]    @relation("TDTrailer2")
+  activityVehicles      ActivityVehicle[]
 
   @@unique([accountId, patent])
   @@map("vehicles")
@@ -961,6 +970,9 @@ model SocialEntity {
   exitFieldsAsHarvester   ExitField[]          @relation("EFHarvester")
   contractorOrders        WithdrawalOrder[]    @relation("WOContractor")
   withdrawOrders          WithdrawalOrder[]    @relation("WOWithdraw")
+  activitiesAsContractor  Activity[]           @relation("ActivityContractor")
+  activitiesAsEngineer    Activity[]           @relation("ActivityEngineer")
+  activityServices        ActivityService[]
 
   @@unique([accountId, taxCode])
   @@unique([accountId, document])
@@ -1226,13 +1238,15 @@ model OriginDestination {
 }
 
 model LaborService {
-  id          String   @id @default(uuid())
-  accountId   String
-  account     Account  @relation(fields: [accountId], references: [id])
-  service     String
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String                  @id @default(uuid())
+  accountId        String
+  account          Account                 @relation(fields: [accountId], references: [id])
+  service          String
+  description      String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  cropCyclePrices  CropCycleServicePrice[]
+  activityServices ActivityService[]
 
   @@map("labor_services")
 }
@@ -1759,4 +1773,204 @@ model CampaignExpenseAdditional {
 
   @@index([expenseId])
   @@map("campaign_expense_additionals")
+}
+
+enum ActivityType {
+  PREPARATION
+  SOWING
+  APPLICATION
+  HARVEST
+  OTHER
+}
+
+/// PLANNED (annual planning, no stock reserved) → SCHEDULED (agenda of the lot, supplies reserved
+/// with a withdrawal order) → EXECUTED (has its execution; read-only).
+enum ActivityStatus {
+  PLANNED
+  SCHEDULED
+  EXECUTED
+}
+
+/// How the alternative currency rate applies to the local price.
+enum CurrencyOperation {
+  MULTIPLY
+  DIVIDE
+}
+
+/// A crop cycle (KAN-76): one crop of one lot in a campaign + zafra, with its date range. Its labors
+/// are `activities`. The cycles of a lot in a campaign do not overlap. The annual plan valuation
+/// lives in its columns and in the supply / service price tables.
+model CropCycle {
+  id                   String             @id @default(uuid())
+  accountId            String
+  account              Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  campaignId           String
+  campaign             Campaign           @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  zafra                String             @default("")
+  lotId                String
+  lot                  Lot                @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  /// Optional: a preparation can come before choosing the crop.
+  cropId               String?
+  crop                 Crop?              @relation(fields: [cropId], references: [id], onDelete: Restrict)
+  startDate            DateTime?          @db.Date
+  endDate              DateTime?          @db.Date
+  historicalYield      Decimal?           @db.Decimal(18, 4)
+  alternativeCurrency  String?
+  alternativeRate      Decimal?           @db.Decimal(18, 4)
+  alternativeOperation CurrencyOperation?
+  futurePrice          Decimal?           @db.Decimal(18, 4)
+  isValued             Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  activities    Activity[]
+  supplyPrices  CropCycleSupplyPrice[]
+  servicePrices CropCycleServicePrice[]
+
+  @@index([accountId, campaignId])
+  @@index([lotId])
+  @@map("crop_cycles")
+}
+
+/// Unit price of a supply in the valuation of a cycle.
+model CropCycleSupplyPrice {
+  id        String    @id @default(uuid())
+  cycleId   String
+  cycle     CropCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  inputId   String
+  input     Input     @relation(fields: [inputId], references: [id], onDelete: Restrict)
+  unitPrice Decimal   @db.Decimal(18, 4)
+
+  @@unique([cycleId, inputId])
+  @@map("crop_cycle_supply_prices")
+}
+
+/// Unit price of a labor service in the valuation of a cycle.
+model CropCycleServicePrice {
+  id             String       @id @default(uuid())
+  cycleId        String
+  cycle          CropCycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  laborServiceId String
+  laborService   LaborService @relation(fields: [laborServiceId], references: [id], onDelete: Restrict)
+  unitPrice      Decimal      @db.Decimal(18, 4)
+
+  @@unique([cycleId, laborServiceId])
+  @@map("crop_cycle_service_prices")
+}
+
+/// A labor of a crop cycle (KAN-76): planned, scheduled in the agenda of the lot, then executed.
+/// One row from the plan to the execution (no copies). At most one HARVEST per cycle. Totals are
+/// computed by the back from the lines.
+model Activity {
+  id                    String         @id @default(uuid())
+  accountId             String
+  account               Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  cycleId               String
+  cycle                 CropCycle      @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  type                  ActivityType
+  status                ActivityStatus @default(PLANNED)
+  date                  DateTime       @db.Date
+  hectares              Decimal?       @db.Decimal(18, 4)
+  contractorId          String?
+  contractor            SocialEntity?  @relation("ActivityContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  engineerId            String?
+  engineer              SocialEntity?  @relation("ActivityEngineer", fields: [engineerId], references: [id], onDelete: Restrict)
+  comment               String?
+  estimatedYield        Decimal?       @db.Decimal(18, 4)
+  estimatedYieldTotal   Decimal?       @db.Decimal(18, 4)
+  estimatedHarvestPrice Decimal?       @db.Decimal(18, 4)
+  fertilization         Boolean?
+  phytosanitary         Boolean?
+  temperatureMin        Decimal?       @db.Decimal(18, 4)
+  temperatureMax        Decimal?       @db.Decimal(18, 4)
+  humidityMin           Decimal?       @db.Decimal(18, 4)
+  humidityMax           Decimal?       @db.Decimal(18, 4)
+  windMin               Decimal?       @db.Decimal(18, 4)
+  windMax               Decimal?       @db.Decimal(18, 4)
+  /// Sum of the supplies and services.
+  totalCost             Decimal        @default(0) @db.Decimal(18, 4)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  sowing   ActivitySowingDetail?
+  supplies ActivitySupply[]
+  services ActivityService[]
+  vehicles ActivityVehicle[]
+
+  @@index([accountId, status])
+  @@index([cycleId])
+  @@map("activities")
+}
+
+/// Sowing data of a SOWING activity (1:1).
+model ActivitySowingDetail {
+  activityId           String   @id
+  activity             Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  seedWeight1000       Decimal? @db.Decimal(18, 4)
+  targetDensity        Decimal? @db.Decimal(18, 4)
+  totalSeeds           Decimal? @db.Decimal(18, 4)
+  rowSpacing           Decimal? @db.Decimal(18, 4)
+  sowingType           String?
+  depth                Decimal? @db.Decimal(18, 4)
+  inoculantBrand       String?
+  inoculantFormulation String?
+
+  @@map("activity_sowing_details")
+}
+
+/// A supply of a labor: dose per ha and total, estimated price, where it comes from.
+model ActivitySupply {
+  id            String   @id @default(uuid())
+  activityId    String
+  activity      Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  position      Int
+  inputId       String
+  input         Input    @relation(fields: [inputId], references: [id], onDelete: Restrict)
+  dosePerHa     Decimal  @db.Decimal(18, 4)
+  totalQuantity Decimal  @db.Decimal(18, 4)
+  hectares      Decimal? @db.Decimal(18, 4)
+  unitPrice     Decimal? @db.Decimal(18, 4)
+  totalCost     Decimal  @default(0) @db.Decimal(18, 4)
+  depositId     String?
+  deposit       Deposit? @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  location      String?
+  lotNumber     String?
+
+  @@index([activityId])
+  @@map("activity_supplies")
+}
+
+/// A service of a labor: units (ha by default) × unit price.
+model ActivityService {
+  id             String        @id @default(uuid())
+  activityId     String
+  activity       Activity      @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  position       Int
+  laborServiceId String?
+  laborService   LaborService? @relation(fields: [laborServiceId], references: [id], onDelete: Restrict)
+  /// Free text when the service is not in the account's catalog.
+  description    String?
+  contractorId   String?
+  contractor     SocialEntity? @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  units          Decimal       @db.Decimal(18, 4)
+  unitPrice      Decimal       @db.Decimal(18, 4)
+  totalCost      Decimal       @default(0) @db.Decimal(18, 4)
+  comment        String?
+
+  @@index([activityId])
+  @@map("activity_services")
+}
+
+/// A vehicle (machinery) of a labor; the hours come with the execution.
+model ActivityVehicle {
+  id         String   @id @default(uuid())
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  position   Int
+  vehicleId  String
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  hours      Decimal? @db.Decimal(18, 4)
+
+  @@index([activityId])
+  @@map("activity_vehicles")
 }

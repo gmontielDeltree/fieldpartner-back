@@ -176,6 +176,31 @@ ISSUED ISSUED
 DELIVERED DELIVERED
         }
     
+
+
+        ActivityType {
+            PREPARATION PREPARATION
+SOWING SOWING
+APPLICATION APPLICATION
+HARVEST HARVEST
+OTHER OTHER
+        }
+    
+
+
+        ActivityStatus {
+            PLANNED PLANNED
+SCHEDULED SCHEDULED
+EXECUTED EXECUTED
+        }
+    
+
+
+        CurrencyOperation {
+            MULTIPLY MULTIPLY
+DIVIDE DIVIDE
+        }
+    
   "countries" {
     String id "🗝️"
     String code 
@@ -1129,6 +1154,101 @@ DELIVERED DELIVERED
     String reference "❓"
     }
   
+
+  "crop_cycles" {
+    String id "🗝️"
+    String zafra 
+    DateTime startDate "❓"
+    DateTime endDate "❓"
+    Decimal historicalYield "❓"
+    String alternativeCurrency "❓"
+    Decimal alternativeRate "❓"
+    CurrencyOperation alternativeOperation "❓"
+    Decimal futurePrice "❓"
+    Boolean isValued 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "crop_cycle_supply_prices" {
+    String id "🗝️"
+    Decimal unitPrice 
+    }
+  
+
+  "crop_cycle_service_prices" {
+    String id "🗝️"
+    Decimal unitPrice 
+    }
+  
+
+  "activities" {
+    String id "🗝️"
+    ActivityType type 
+    ActivityStatus status 
+    DateTime date 
+    Decimal hectares "❓"
+    String comment "❓"
+    Decimal estimatedYield "❓"
+    Decimal estimatedYieldTotal "❓"
+    Decimal estimatedHarvestPrice "❓"
+    Boolean fertilization "❓"
+    Boolean phytosanitary "❓"
+    Decimal temperatureMin "❓"
+    Decimal temperatureMax "❓"
+    Decimal humidityMin "❓"
+    Decimal humidityMax "❓"
+    Decimal windMin "❓"
+    Decimal windMax "❓"
+    Decimal totalCost 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "activity_sowing_details" {
+    Decimal seedWeight1000 "❓"
+    Decimal targetDensity "❓"
+    Decimal totalSeeds "❓"
+    Decimal rowSpacing "❓"
+    String sowingType "❓"
+    Decimal depth "❓"
+    String inoculantBrand "❓"
+    String inoculantFormulation "❓"
+    }
+  
+
+  "activity_supplies" {
+    String id "🗝️"
+    Int position 
+    Decimal dosePerHa 
+    Decimal totalQuantity 
+    Decimal hectares "❓"
+    Decimal unitPrice "❓"
+    Decimal totalCost 
+    String location "❓"
+    String lotNumber "❓"
+    }
+  
+
+  "activity_services" {
+    String id "🗝️"
+    Int position 
+    String description "❓"
+    Decimal units 
+    Decimal unitPrice 
+    Decimal totalCost 
+    String comment "❓"
+    }
+  
+
+  "activity_vehicles" {
+    String id "🗝️"
+    Int position 
+    Decimal hours "❓"
+    }
+  
     "crops" |o--|| "CropType" : "enum:cropType"
     "crops" |o--}o "Labor" : "enum:labors"
     "movement_types" |o--|| "StockSumType" : "enum:stockSum"
@@ -1274,4 +1394,28 @@ DELIVERED DELIVERED
     "campaign_expense_machineries" }o--|| "campaign_expenses" : "expense"
     "campaign_expense_machinery_concepts" }o--|| "campaign_expense_machineries" : "machinery"
     "campaign_expense_additionals" }o--|| "campaign_expenses" : "expense"
+    "crop_cycles" }o--|| "accounts" : "account"
+    "crop_cycles" }o--|| "campaigns" : "campaign"
+    "crop_cycles" }o--|| "lots" : "lot"
+    "crop_cycles" }o--|o "crops" : "crop"
+    "crop_cycles" |o--|o "CurrencyOperation" : "enum:alternativeOperation"
+    "crop_cycle_supply_prices" }o--|| "crop_cycles" : "cycle"
+    "crop_cycle_supply_prices" }o--|| "inputs" : "input"
+    "crop_cycle_service_prices" }o--|| "crop_cycles" : "cycle"
+    "crop_cycle_service_prices" }o--|| "labor_services" : "laborService"
+    "activities" }o--|| "accounts" : "account"
+    "activities" }o--|| "crop_cycles" : "cycle"
+    "activities" |o--|| "ActivityType" : "enum:type"
+    "activities" |o--|| "ActivityStatus" : "enum:status"
+    "activities" }o--|o "social_entities" : "contractor"
+    "activities" }o--|o "social_entities" : "engineer"
+    "activity_sowing_details" |o--|| "activities" : "activity"
+    "activity_supplies" }o--|| "activities" : "activity"
+    "activity_supplies" }o--|| "inputs" : "input"
+    "activity_supplies" }o--|o "deposits" : "deposit"
+    "activity_services" }o--|| "activities" : "activity"
+    "activity_services" }o--|o "labor_services" : "laborService"
+    "activity_services" }o--|o "social_entities" : "contractor"
+    "activity_vehicles" }o--|| "activities" : "activity"
+    "activity_vehicles" }o--|| "vehicles" : "vehicle"
 ```

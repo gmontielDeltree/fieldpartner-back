@@ -38,6 +38,7 @@ import { ContractSaleCerealModule } from './contract-sale-cereal/contract-sale-c
 import { TransportDocumentModule } from './transport-document/transport-document.module';
 import { CertificateDepositModule } from './certificate-deposit/certificate-deposit.module';
 import { CampaignExpenseModule } from './campaign-expense/campaign-expense.module';
+import { ActivityModule } from './activity/activity.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -88,6 +89,7 @@ import { UsersModule } from './users/users.module';
     TransportDocumentModule,
     CertificateDepositModule,
     CampaignExpenseModule,
+    ActivityModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

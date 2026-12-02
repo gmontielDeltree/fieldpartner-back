@@ -1,0 +1,22 @@
+meta {
+  name: Copy Campaign Plan
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/crop-cycles/copy-campaign
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "fromCampaignId": "{{campaignId}}",
+    "toCampaignId": "{{nextCampaignId}}"
+  }
+}
