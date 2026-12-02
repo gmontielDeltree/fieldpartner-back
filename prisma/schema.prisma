@@ -559,6 +559,7 @@ model Company {
 
   corporateContracts  CorporateContractCompany[]
   contractSaleCereals ContractSaleCereal[]
+  transportDocuments  TransportDocument[]
 
   @@unique([accountId, tributaryCode])
   @@map("companies")
@@ -840,7 +841,6 @@ model Campaign {
   exitFields          ExitField[]
   withdrawalOrders    WithdrawalOrder[]
   contractSaleCereals ContractSaleCereal[]
-  transportDocuments  TransportDocument[]
   certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
   corporateContracts  CorporateContract[]
@@ -1400,48 +1400,98 @@ model ContractDeliveryDate {
   @@map("contract_delivery_dates")
 }
 
+/// Transport document (carta de porte, KAN-73): the AFIP form of one grain shipment. The number is
+/// unique per account. Field exit, sale contract, company and vehicles are FKs of the account; the
+/// CUITs of the form (generator, buyer, transporter…) are text. A DELIVERED document is in a deposit
+/// certificate and can no longer be edited.
 model TransportDocument {
-  id                      String              @id @default(uuid())
-  accountId               String
-  account                 Account             @relation(fields: [accountId], references: [id])
-  campaignId              String?
-  campaign                Campaign?           @relation(fields: [campaignId], references: [id])
-  contractId              String?
-  contract                ContractSaleCereal? @relation(fields: [contractId], references: [id])
-  exitFieldId             String?
-  exitField               ExitField?          @relation(fields: [exitFieldId], references: [id])
-  vehicleChasisId         String?
-  vehicleChasis           Vehicle?            @relation("TDChasis", fields: [vehicleChasisId], references: [id])
-  vehicleTrailer1Id       String?
-  vehicleTrailer1         Vehicle?            @relation("TDTrailer1", fields: [vehicleTrailer1Id], references: [id])
-  vehicleTrailer2Id       String?
-  vehicleTrailer2         Vehicle?            @relation("TDTrailer2", fields: [vehicleTrailer2Id], references: [id])
-  billNumber              String?
-  issueDate               DateTime?
-  expirationDate          DateTime?
-  ctgNumber               String?
-  tariff                  Float?
-  generatorTaxCode        String?
-  estimatedKg             Float?
-  grossKg                 Float?
-  taraKg                  Float?
-  netKg                   Float?
-  transporterTaxCode      String?
-  transporterBusinessName String?
-  driverTaxCode           String?
-  kmToTravel              Float?
-  freightType             String?
-  referenceRate           Float?
-  departureDate           DateTime?
-  contractSaleNumber      String?
-  status                  String?
-  fileName                String?
-  createdAt               DateTime            @default(now())
-  updatedAt               DateTime            @updatedAt
+  id                            String                  @id @default(uuid())
+  accountId                     String
+  account                       Account                 @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  documentNumber                String
+  issueDate                     DateTime                @db.Date
+  expirationDate                DateTime?               @db.Date
+  ctgNumber                     String?
+  tariff                        String?
+  companyId                     String
+  company                       Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// Code of `entity_categories` (global catalog), like the third parties.
+  entityCategoryCode            String?
+  exitFieldId                   String
+  exitField                     ExitField               @relation(fields: [exitFieldId], references: [id], onDelete: Restrict)
+  contractId                    String
+  contract                      ContractSaleCereal      @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  generatorTaxCode              String?
+  generatorZipCode              String?
+  exitFieldZipCode              String?
+  onccaOperatorNumber           String?
+  onccaPlantNumber              String?
+  primarySenderTaxCode          String?
+  secondarySenderTaxCode        String?
+  secondarySender2TaxCode       String?
+  matTaxCode                    String?
+  primarySaleBrokerTaxCode      String?
+  secondarySaleBrokerTaxCode    String?
+  deliveryRepresentativeTaxCode String?
+  receiverRepresentativeTaxCode String?
+  estimatedKg                   Decimal                 @db.Decimal(18, 4)
+  grossKg                       Decimal                 @db.Decimal(18, 4)
+  tareKg                        Decimal                 @default(0) @db.Decimal(18, 4)
+  /// gross − tare, computed by the back.
+  netKg                         Decimal                 @db.Decimal(18, 4)
+  buyerTaxCode                  String?
+  quotaAssignerTaxCode          String?
+  quotaNumber                   String?
+  quotaDate                     DateTime?               @db.Date
+  recipientTaxCode              String?
+  isField                       Boolean                 @default(false)
+  recipientField                String?
+  recipientLot                  String?
+  destinationTaxCode            String?
+  destinationAddress            String?
+  destinationLocality           String?
+  destinationZipCode            String?
+  destinationProvince           String?
+  transporterTaxCode            String?
+  transporterBusinessName       String?
+  driverTaxCode                 String?
+  driverBusinessName            String?
+  vehicleChassisId              String?
+  vehicleChassis                Vehicle?                @relation("TDChasis", fields: [vehicleChassisId], references: [id], onDelete: Restrict)
+  vehicleTrailer1Id             String?
+  vehicleTrailer1               Vehicle?                @relation("TDTrailer1", fields: [vehicleTrailer1Id], references: [id], onDelete: Restrict)
+  vehicleTrailer2Id             String?
+  vehicleTrailer2               Vehicle?                @relation("TDTrailer2", fields: [vehicleTrailer2Id], references: [id], onDelete: Restrict)
+  kmToTravel                    Decimal?                @db.Decimal(18, 4)
+  freightType                   String?
+  referenceRate                 Decimal?                @db.Decimal(18, 4)
+  rateTT                        Decimal?                @db.Decimal(18, 4)
+  packaging                     String?
+  quality                       String?
+  departureDate                 DateTime?               @db.Date
+  freightPayerTaxCode           String?
+  freightIntermediaryTaxCode    String?
+  observations                  String?
+  status                        TransportDocumentStatus @default(GENERATED)
+  fileName                      String?
+  createdAt                     DateTime                @default(now())
+  updatedAt                     DateTime                @updatedAt
 
   certificateLinks CertificateDepositTransport[]
 
+  @@unique([accountId, documentNumber])
+  @@index([contractId])
+  @@index([exitFieldId])
+  @@index([companyId])
   @@map("transport_documents")
+}
+
+/// GENERATED when it is created, DELIVERED once a deposit certificate includes it (then it is
+/// locked). ISSUED is kept for the "Emitida" status of the screens.
+enum TransportDocumentStatus {
+  GENERATED
+  ISSUED
+  DELIVERED
 }
 
 model CertificateDeposit {

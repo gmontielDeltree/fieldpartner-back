@@ -1,0 +1,15 @@
+meta {
+  name: Transport Documents By Contract
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/transport-documents?contractId={{saleContractId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  contractId: {{saleContractId}}
+}
