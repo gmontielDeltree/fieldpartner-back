@@ -1589,34 +1589,174 @@ model CertificateDepositTransport {
   @@map("certificate_deposit_transports")
 }
 
+/// Campaign expense (KAN-73): the valuation of one lot in a campaign + zafra (unique). The lines
+/// come from the executed labors (activities still in CouchDB until KAN-76, so their references
+/// are text: `*Ref` + name) and are child tables, one per kind, replaced whole when they come in
+/// the body. Each line's total is computed by the back (the screen's formulas); the alternative
+/// currency total is total / rate, computed in the response. With the campaign CLOSED nothing
+/// can be created, edited or deleted (409).
 model CampaignExpense {
-  id              String    @id @default(uuid())
-  accountId       String
-  account         Account   @relation(fields: [accountId], references: [id])
-  campaignId      String?
-  campaign        Campaign? @relation(fields: [campaignId], references: [id])
-  fieldId         String?
-  field           Field?    @relation(fields: [fieldId], references: [id], onDelete: Restrict)
-  lotId           String?
-  lot             Lot?      @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  cropId          String?
-  crop            Crop?     @relation(fields: [cropId], references: [id])
-  hectares        Float?
-  campaignName    String?
-  zafra           String?
-  fieldName       String?
-  lotName         String?
-  cropName        String?
-  altCurrency     String?
-  altCurrencyRate Float?
-  isClosed        Boolean   @default(false)
-  supplyLabors    Json?
-  harvestLine     Json?
-  serviceLabors   Json?
-  machineryLabors Json?
-  expenseDetails  Json?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                      String   @id @default(uuid())
+  accountId               String
+  account                 Account  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  campaignId              String
+  campaign                Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  zafra                   String   @default("")
+  fieldId                 String
+  field                   Field    @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  lotId                   String
+  lot                     Lot      @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  cropId                  String?
+  crop                    Crop?    @relation(fields: [cropId], references: [id], onDelete: Restrict)
+  /// The label the screen showed (the crop of the activity may not be in the catalog).
+  cropName                String?
+  hectares                Decimal? @db.Decimal(18, 4)
+  alternativeCurrency     String?
+  alternativeCurrencyRate Decimal? @db.Decimal(18, 4)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
+  inputs      CampaignExpenseInput[]
+  harvest     CampaignExpenseHarvest?
+  services    CampaignExpenseService[]
+  machineries CampaignExpenseMachinery[]
+  additionals CampaignExpenseAdditional[]
+
+  @@unique([accountId, campaignId, zafra, lotId])
+  @@index([accountId, campaignId])
   @@map("campaign_expenses")
+}
+
+/// Inputs of the executed labors: quantity per ha × hectares × unit value.
+model CampaignExpenseInput {
+  id            String          @id @default(uuid())
+  expenseId     String
+  expense       CampaignExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  position      Int
+  activityRef   String?
+  sourceLineRef String?
+  laborRef      String?
+  laborName     String?
+  inputRef      String?
+  inputName     String?
+  quantityPerHa Decimal?        @db.Decimal(18, 4)
+  hectares      Decimal?        @db.Decimal(18, 4)
+  unit          String?
+  companyRef    String?
+  companyName   String?
+  contractRef   String?
+  contractName  String?
+  unitValue     Decimal?        @db.Decimal(18, 4)
+  totalValue    Decimal         @db.Decimal(18, 4)
+
+  @@index([expenseId])
+  @@map("campaign_expense_inputs")
+}
+
+/// The harvest row (one per expense): yield × unit value.
+model CampaignExpenseHarvest {
+  id            String          @id @default(uuid())
+  expenseId     String          @unique
+  expense       CampaignExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  activityRef   String?
+  laborRef      String?
+  cropRef       String?
+  cropName      String?
+  yieldUnit     String?
+  yieldQuantity Decimal?        @db.Decimal(18, 4)
+  companyRef    String?
+  companyName   String?
+  contractRef   String?
+  contractName  String?
+  unitValue     Decimal?        @db.Decimal(18, 4)
+  totalValue    Decimal         @db.Decimal(18, 4)
+
+  @@map("campaign_expense_harvests")
+}
+
+/// Services of the executed labors: units (the total of the service) × unit value.
+model CampaignExpenseService {
+  id            String          @id @default(uuid())
+  expenseId     String
+  expense       CampaignExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  position      Int
+  activityRef   String?
+  sourceLineRef String?
+  date          DateTime?       @db.Date
+  laborRef      String?
+  laborName     String?
+  service       String?
+  contractor    String?
+  units         Decimal?        @db.Decimal(18, 4)
+  unit          String?
+  hectares      Decimal?        @db.Decimal(18, 4)
+  unitValue     Decimal?        @db.Decimal(18, 4)
+  totalValue    Decimal         @db.Decimal(18, 4)
+
+  @@index([expenseId])
+  @@map("campaign_expense_services")
+}
+
+/// Machinery of the executed labors, valued with cost concepts: its total is the sum of them.
+model CampaignExpenseMachinery {
+  id            String          @id @default(uuid())
+  expenseId     String
+  expense       CampaignExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  position      Int
+  activityRef   String?
+  sourceLineRef String?
+  date          DateTime?       @db.Date
+  laborRef      String?
+  laborName     String?
+  vehicleRef    String?
+  vehicleName   String?
+  hours         Decimal?        @db.Decimal(18, 4)
+  totalValue    Decimal         @db.Decimal(18, 4)
+
+  concepts CampaignExpenseMachineryConcept[]
+
+  @@index([expenseId])
+  @@map("campaign_expense_machineries")
+}
+
+/// A cost concept of a machinery (from the account's cost-expenses): quantity × unit value.
+model CampaignExpenseMachineryConcept {
+  id          String                   @id @default(uuid())
+  machineryId String
+  machinery   CampaignExpenseMachinery @relation(fields: [machineryId], references: [id], onDelete: Cascade)
+  position    Int
+  conceptRef  String?
+  conceptCode String?
+  conceptName String?
+  costCenter  String?
+  quantity    Decimal?                 @db.Decimal(18, 4)
+  unit        String?
+  unitValue   Decimal?                 @db.Decimal(18, 4)
+  totalValue  Decimal                  @db.Decimal(18, 4)
+
+  @@index([machineryId])
+  @@map("campaign_expense_machinery_concepts")
+}
+
+/// Additional expenses typed by hand (date, type and amount).
+model CampaignExpenseAdditional {
+  id              String          @id @default(uuid())
+  expenseId       String
+  expense         CampaignExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  position        Int
+  date            DateTime        @db.Date
+  laborRef        String?
+  laborName       String?
+  companyRef      String?
+  companyName     String?
+  contractRef     String?
+  contractName    String?
+  expenseTypeRef  String?
+  expenseTypeName String?
+  description     String?
+  amount          Decimal         @db.Decimal(18, 4)
+  reference       String?
+
+  @@index([expenseId])
+  @@map("campaign_expense_additionals")
 }

@@ -1017,22 +1017,116 @@ DELIVERED DELIVERED
 
   "campaign_expenses" {
     String id "🗝️"
-    Float hectares "❓"
-    String campaignName "❓"
-    String zafra "❓"
-    String fieldName "❓"
-    String lotName "❓"
+    String zafra 
     String cropName "❓"
-    String altCurrency "❓"
-    Float altCurrencyRate "❓"
-    Boolean isClosed 
-    Json supplyLabors "❓"
-    Json harvestLine "❓"
-    Json serviceLabors "❓"
-    Json machineryLabors "❓"
-    Json expenseDetails "❓"
+    Decimal hectares "❓"
+    String alternativeCurrency "❓"
+    Decimal alternativeCurrencyRate "❓"
     DateTime createdAt 
     DateTime updatedAt 
+    }
+  
+
+  "campaign_expense_inputs" {
+    String id "🗝️"
+    Int position 
+    String activityRef "❓"
+    String sourceLineRef "❓"
+    String laborRef "❓"
+    String laborName "❓"
+    String inputRef "❓"
+    String inputName "❓"
+    Decimal quantityPerHa "❓"
+    Decimal hectares "❓"
+    String unit "❓"
+    String companyRef "❓"
+    String companyName "❓"
+    String contractRef "❓"
+    String contractName "❓"
+    Decimal unitValue "❓"
+    Decimal totalValue 
+    }
+  
+
+  "campaign_expense_harvests" {
+    String id "🗝️"
+    String activityRef "❓"
+    String laborRef "❓"
+    String cropRef "❓"
+    String cropName "❓"
+    String yieldUnit "❓"
+    Decimal yieldQuantity "❓"
+    String companyRef "❓"
+    String companyName "❓"
+    String contractRef "❓"
+    String contractName "❓"
+    Decimal unitValue "❓"
+    Decimal totalValue 
+    }
+  
+
+  "campaign_expense_services" {
+    String id "🗝️"
+    Int position 
+    String activityRef "❓"
+    String sourceLineRef "❓"
+    DateTime date "❓"
+    String laborRef "❓"
+    String laborName "❓"
+    String service "❓"
+    String contractor "❓"
+    Decimal units "❓"
+    String unit "❓"
+    Decimal hectares "❓"
+    Decimal unitValue "❓"
+    Decimal totalValue 
+    }
+  
+
+  "campaign_expense_machineries" {
+    String id "🗝️"
+    Int position 
+    String activityRef "❓"
+    String sourceLineRef "❓"
+    DateTime date "❓"
+    String laborRef "❓"
+    String laborName "❓"
+    String vehicleRef "❓"
+    String vehicleName "❓"
+    Decimal hours "❓"
+    Decimal totalValue 
+    }
+  
+
+  "campaign_expense_machinery_concepts" {
+    String id "🗝️"
+    Int position 
+    String conceptRef "❓"
+    String conceptCode "❓"
+    String conceptName "❓"
+    String costCenter "❓"
+    Decimal quantity "❓"
+    String unit "❓"
+    Decimal unitValue "❓"
+    Decimal totalValue 
+    }
+  
+
+  "campaign_expense_additionals" {
+    String id "🗝️"
+    Int position 
+    DateTime date 
+    String laborRef "❓"
+    String laborName "❓"
+    String companyRef "❓"
+    String companyName "❓"
+    String contractRef "❓"
+    String contractName "❓"
+    String expenseTypeRef "❓"
+    String expenseTypeName "❓"
+    String description "❓"
+    Decimal amount 
+    String reference "❓"
     }
   
     "crops" |o--|| "CropType" : "enum:cropType"
@@ -1170,8 +1264,14 @@ DELIVERED DELIVERED
     "certificate_deposit_transports" }o--|| "certificate_deposits" : "certificate"
     "certificate_deposit_transports" |o--|| "transport_documents" : "transportDocument"
     "campaign_expenses" }o--|| "accounts" : "account"
-    "campaign_expenses" }o--|o "campaigns" : "campaign"
-    "campaign_expenses" }o--|o "fields" : "field"
-    "campaign_expenses" }o--|o "lots" : "lot"
+    "campaign_expenses" }o--|| "campaigns" : "campaign"
+    "campaign_expenses" }o--|| "fields" : "field"
+    "campaign_expenses" }o--|| "lots" : "lot"
     "campaign_expenses" }o--|o "crops" : "crop"
+    "campaign_expense_inputs" }o--|| "campaign_expenses" : "expense"
+    "campaign_expense_harvests" |o--|| "campaign_expenses" : "expense"
+    "campaign_expense_services" }o--|| "campaign_expenses" : "expense"
+    "campaign_expense_machineries" }o--|| "campaign_expenses" : "expense"
+    "campaign_expense_machinery_concepts" }o--|| "campaign_expense_machineries" : "machinery"
+    "campaign_expense_additionals" }o--|| "campaign_expenses" : "expense"
 ```
