@@ -3,7 +3,6 @@ import { Caller } from '../auth/roles.guard';
 import { resolveTargetAccount } from '../auth/account-scope';
 import { StockBusiness } from './businessLogic/stock.business';
 import { StockRepository } from './stock.repository';
-import { CommitCropDto, CropBalanceDto, DeliverCropDto } from './dto/crop-balance.dto';
 import {
   CreateStockMovementDto,
   CreateStockTransferDto,
@@ -74,11 +73,4 @@ export class StockService {
     return this.business.reserve(resolveTargetAccount(caller, accountId), dto);
   }
 
-  commitCrop(caller: Caller, dto: CommitCropDto, accountId?: string): Promise<CropBalanceDto> {
-    return this.business.commitCrop(resolveTargetAccount(caller, accountId), dto);
-  }
-
-  deliverCrop(caller: Caller, dto: DeliverCropDto, accountId?: string): Promise<CropBalanceDto> {
-    return this.business.deliverCrop(resolveTargetAccount(caller, accountId), dto);
-  }
 }

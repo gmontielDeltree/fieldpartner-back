@@ -167,7 +167,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   con un solo `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` (atómico, sin carreras, crea el
   numerador la primera vez); `GET /numerators/:type/peek` solo muestra el próximo. No hay
   importador desde CouchDB (decisión del usuario): cada cuenta arranca en 1 en Postgres.
-- **Stock (`/stocks`, `/stock-movements`, `/crop-balances`, KAN-71):** módulo `src/stock/`.
+- **Stock (`/stocks`, `/stock-movements`, KAN-71):** módulo `src/stock/`.
   Postgres arranca de cero (sin importador). Tres tablas:
   - `stocks`: el saldo, una fila por cuenta + ítem (`inputId` para SUPPLY, `cropId` para CROP;
     CHECK) + campaña + zafra + depósito + ubicación + número de lote, con `currentStock` y
@@ -180,7 +180,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     contrario. `sourceType`/`sourceId` apuntan al documento que lo generó (que puede seguir en
     CouchDB) y `groupId` une las patas de una transferencia o transformación.
   - `crop_balances`: lo comprometido (contratos) y lo entregado (certificados) por campaña +
-    zafra + cultivo. El stock actual de un grano **no se guarda**: es la suma de sus filas de
+    zafra + cultivo. No tiene rutas propias: lo escriben solo el contrato de venta
+    (`StockBusiness.commitCropWithin`) y el certificado de depósito (`deliverCropWithin`), dentro de
+    su transacción (KAN-73 sacó `POST /crop-balances/commit` y `/deliver`). El stock actual de un grano **no se guarda**: es la suma de sus filas de
     `stocks` (`GET /stocks/crop-summary`).
   - Toda escritura pasa por `StockBusiness` en un `$transaction`: asegura la fila
     (`INSERT … ON CONFLICT DO NOTHING`), la bloquea (`FOR UPDATE`, **siempre en el orden de
