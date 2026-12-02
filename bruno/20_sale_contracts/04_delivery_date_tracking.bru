@@ -1,0 +1,22 @@
+meta {
+  name: Delivery Date Tracking
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/contract-sale-cereals/{{saleContractId}}/delivery-dates/{{deliveryDateId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "deliveredKg": 9800,
+    "isCompleted": true
+  }
+}

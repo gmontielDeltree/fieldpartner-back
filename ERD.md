@@ -838,27 +838,27 @@ INACTIVE INACTIVE
 
   "contract_sale_cereals" {
     String id "🗝️"
-    String contractSaleNumber "❓"
-    Float brokerPercentage "❓"
-    Float brokerAmountValue "❓"
-    Float commissionAgentPercentage "❓"
-    Float commissionAgentAmountValue "❓"
+    Int contractNumber 
+    DateTime contractDate 
+    String zafra 
+    Decimal brokerPercentage "❓"
+    Decimal brokerAmountValue "❓"
+    Decimal commissionAgentPercentage "❓"
+    Decimal commissionAgentAmountValue "❓"
     String condition "❓"
     String paymentMethod "❓"
     Boolean isOpenContract 
-    DateTime dateCreated "❓"
-    Float kg "❓"
-    Float kms "❓"
-    Float quintalQuote "❓"
-    Float valueQuote "❓"
-    Float usdQuote "❓"
-    Float valueUsdQuote "❓"
-    CurrencyCode currency "❓"
-    Float amountValue "❓"
-    Float kgDelivered "❓"
-    Float valueCollected "❓"
     String contractType "❓"
-    String status "❓"
+    Decimal kg 
+    Decimal kms "❓"
+    Decimal quintalQuote "❓"
+    Decimal valueQuote "❓"
+    Decimal usdQuote "❓"
+    Decimal valueUsdQuote "❓"
+    CurrencyCode currency 
+    Decimal amountValue "❓"
+    Decimal valueCollected "❓"
+    Boolean isActive 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -866,11 +866,10 @@ INACTIVE INACTIVE
 
   "contract_delivery_dates" {
     String id "🗝️"
-    DateTime deliveryDate "❓"
-    Float kg "❓"
-    Float deliveredKg "❓"
+    DateTime deliveryDate 
+    Decimal kg 
+    Decimal deliveredKg "❓"
     Boolean isCompleted 
-    DateTime dateCreated "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -1071,16 +1070,16 @@ INACTIVE INACTIVE
     "productive_unit_fields" }o--|| "productive_units" : "productiveUnit"
     "productive_unit_fields" }o--|| "fields" : "field"
     "contract_sale_cereals" }o--|| "accounts" : "account"
-    "contract_sale_cereals" }o--|o "campaigns" : "campaign"
-    "contract_sale_cereals" }o--|o "companies" : "company"
-    "contract_sale_cereals" }o--|o "crops" : "crop"
+    "contract_sale_cereals" }o--|| "campaigns" : "campaign"
+    "contract_sale_cereals" }o--|| "companies" : "company"
+    "contract_sale_cereals" }o--|| "crops" : "crop"
     "contract_sale_cereals" }o--|o "social_entities" : "producer"
     "contract_sale_cereals" }o--|o "social_entities" : "buyer"
     "contract_sale_cereals" }o--|o "origin_destinations" : "destination"
     "contract_sale_cereals" }o--|o "social_entities" : "deliverer"
     "contract_sale_cereals" }o--|o "social_entities" : "broker"
     "contract_sale_cereals" }o--|o "social_entities" : "commissionAgent"
-    "contract_sale_cereals" |o--|o "CurrencyCode" : "enum:currency"
+    "contract_sale_cereals" |o--|| "CurrencyCode" : "enum:currency"
     "contract_delivery_dates" }o--|| "contract_sale_cereals" : "contract"
     "transport_documents" }o--|| "accounts" : "account"
     "transport_documents" }o--|o "campaigns" : "campaign"

@@ -1,5 +1,5 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { LaborServiceService } from '../labor-service/labor-service.service';
 import { LaborServiceRepository } from '../labor-service/labor-service.repository';
@@ -126,5 +126,17 @@ describe('OriginDestinationService search', () => {
         where: { accountId: 'acc-1', name: { startsWith: 'puer', mode: 'insensitive' } },
       }),
     );
+  });
+});
+
+describe('OriginDestinationService remove', () => {
+  it('KAN-73: a destination used by a sale contract is a 409, not a 400', async () => {
+    const prisma = { originDestination: delegate() };
+    prisma.originDestination.findFirst.mockResolvedValue({ id: 'od-1', accountId: 'acc-1' });
+    prisma.originDestination.delete.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('fk', { code: 'P2003', clientVersion: 'x' }),
+    );
+    const service = new OriginDestinationService(new OriginDestinationRepository(prisma as any));
+    await expect(service.remove('od-1', admin)).rejects.toBeInstanceOf(ConflictException);
   });
 });

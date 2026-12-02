@@ -1,0 +1,25 @@
+meta {
+  name: Update Sale Contract
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/contract-sale-cereals/{{saleContractId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "kg": 40000,
+    "deliveryDates": [
+      { "id": "{{deliveryDateId}}", "deliveryDate": "2027-03-05", "kg": 10000 },
+      { "deliveryDate": "2027-05-01", "kg": 30000 }
+    ]
+  }
+}

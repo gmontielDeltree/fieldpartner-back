@@ -1321,70 +1321,82 @@ model ProductiveUnitField {
 // Cereals module
 // ═══════════════════════════════════════════════════════════════════════════
 
+/// Cereal sale contract (KAN-73). The number comes from the CEREAL_SALE_CONTRACT numerator in
+/// the same transaction that writes the contract, its delivery dates and its committed kg in
+/// `crop_balances` (campaign + zafra + crop). Editing applies only the kg difference, moving it
+/// between balances when campaign, zafra or crop change. Amounts are the back's:
+/// amountValue = kg / 100 × quintalQuote and valueUsdQuote = kg × usdQuote. The delivered kg
+/// are not stored: they come from the deposit certificates (fase 4).
 model ContractSaleCereal {
   id                         String             @id @default(uuid())
   accountId                  String
-  account                    Account            @relation(fields: [accountId], references: [id])
-  campaignId                 String?
-  campaign                   Campaign?          @relation(fields: [campaignId], references: [id])
-  companyId                  String?
-  company                    Company?           @relation(fields: [companyId], references: [id])
-  cropId                     String?
-  crop                       Crop?              @relation(fields: [cropId], references: [id])
+  account                    Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  contractNumber             Int
+  contractDate               DateTime           @db.Date
+  campaignId                 String
+  campaign                   Campaign           @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  zafra                      String             @default("")
+  companyId                  String
+  company                    Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  cropId                     String
+  crop                       Crop               @relation(fields: [cropId], references: [id], onDelete: Restrict)
   producerId                 String?
   producer                   SocialEntity?      @relation("CSCProducer", fields: [producerId], references: [id], onDelete: Restrict)
   buyerId                    String?
   buyer                      SocialEntity?      @relation("CSCBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
   destinationId              String?
-  destination                OriginDestination? @relation(fields: [destinationId], references: [id])
+  destination                OriginDestination? @relation(fields: [destinationId], references: [id], onDelete: Restrict)
   delivererId                String?
   deliverer                  SocialEntity?      @relation("CSCDeliverer", fields: [delivererId], references: [id], onDelete: Restrict)
   brokerId                   String?
   broker                     SocialEntity?      @relation("CSCBroker", fields: [brokerId], references: [id], onDelete: Restrict)
   commissionAgentId          String?
   commissionAgent            SocialEntity?      @relation("CSCCommission", fields: [commissionAgentId], references: [id], onDelete: Restrict)
-  contractSaleNumber         String?
-  brokerPercentage           Float?
-  brokerAmountValue          Float?
-  commissionAgentPercentage  Float?
-  commissionAgentAmountValue Float?
+  brokerPercentage           Decimal?           @db.Decimal(7, 4)
+  brokerAmountValue          Decimal?           @db.Decimal(18, 4)
+  commissionAgentPercentage  Decimal?           @db.Decimal(7, 4)
+  commissionAgentAmountValue Decimal?           @db.Decimal(18, 4)
   condition                  String?
   paymentMethod              String?
-  isOpenContract             Boolean            @default(false)
-  dateCreated                DateTime?
-  kg                         Float?
-  kms                        Float?
-  quintalQuote               Float?
-  valueQuote                 Float?
-  usdQuote                   Float?
-  valueUsdQuote              Float?
-  currency                   CurrencyCode?
-  amountValue                Float?
-  kgDelivered                Float?
-  valueCollected             Float?
+  isOpenContract             Boolean            @default(true)
   contractType               String?
-  status                     String?
+  kg                         Decimal            @db.Decimal(18, 4)
+  kms                        Decimal?           @db.Decimal(18, 4)
+  quintalQuote               Decimal?           @db.Decimal(18, 4)
+  valueQuote                 Decimal?           @db.Decimal(18, 4)
+  usdQuote                   Decimal?           @db.Decimal(18, 4)
+  valueUsdQuote              Decimal?           @db.Decimal(18, 4)
+  currency                   CurrencyCode
+  amountValue                Decimal?           @db.Decimal(18, 4)
+  valueCollected             Decimal?           @db.Decimal(18, 4)
+  isActive                   Boolean            @default(true)
   createdAt                  DateTime           @default(now())
   updatedAt                  DateTime           @updatedAt
 
   deliveryDates      ContractDeliveryDate[]
   transportDocuments TransportDocument[]
 
+  @@unique([accountId, contractNumber])
+  @@index([accountId, campaignId])
+  @@index([companyId])
+  @@index([cropId])
   @@map("contract_sale_cereals")
 }
 
+/// A planned delivery of a sale contract: date and kg (the edit form), and what the delivery
+/// tracking screen marks as delivered.
 model ContractDeliveryDate {
   id           String             @id @default(uuid())
   contractId   String
   contract     ContractSaleCereal @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  deliveryDate DateTime?
-  kg           Float?
-  deliveredKg  Float?
+  deliveryDate DateTime           @db.Date
+  kg           Decimal            @db.Decimal(18, 4)
+  deliveredKg  Decimal?           @db.Decimal(18, 4)
   isCompleted  Boolean            @default(false)
-  dateCreated  DateTime?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
+  @@index([contractId])
   @@map("contract_delivery_dates")
 }
 

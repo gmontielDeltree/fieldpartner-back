@@ -251,6 +251,19 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `1` con su sociedad al 100 %. La unidad productiva agrupa campos de la cuenta (nombre y hectáreas
   salen del campo); un campo archivado puede quedar en la unidad pero no agregarse. Sociedades,
   campañas y campos se validan contra la cuenta; borrar una sociedad en uso da 409.
+- **Contratos de venta de cereal (KAN-73):** `/contract-sale-cereals` (`?contractNumber=`, `?campaignId=`),
+  `PATCH /contract-sale-cereals/:id` y `PATCH /contract-sale-cereals/:id/delivery-dates/:dateId` (seguimiento de
+  entregas: `deliveredKg` e `isCompleted`); no hay DELETE (se desactiva con `isActive`). Cada escritura es **una**
+  transacción: el alta toma el número del numerador `CEREAL_SALE_CONTRACT` y escribe contrato + fechas de entrega +
+  comprometido en `crop_balances` (campaña + zafra + cultivo) vía `StockBusiness.commitCropWithin`; la edición
+  bloquea el contrato (`FOR UPDATE`) y aplica solo la diferencia de kg, moviéndola de resumen si cambian campaña,
+  zafra o cultivo. Las fechas que vienen en el PATCH son la lista entera: las que traen `id` se conservan (con lo
+  entregado), las nuevas se crean y las que faltan se borran; en total no superan los kg del contrato (400
+  `DELIVERY_EXCEEDS_CONTRACT`, también al bajar los kg). La zafra es opcional (el formulario no la pide); si viene,
+  de la campaña. `amountValue` (kg / 100 × cotización por quintal) y `valueUsdQuote` (kg × USD por kg) los calcula
+  el back; la moneda, si no viene, es la de la cuenta. Sociedad, campaña, destino y terceros se validan contra la
+  cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: sale de
+  los certificados (fase 4). Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

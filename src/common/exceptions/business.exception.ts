@@ -70,6 +70,10 @@ export enum BusinessErrorCode {
   /** The companies of a corporate contract add up to more than 100 %. */
   PARTICIPATION_EXCEEDED     = 'PARTICIPATION_EXCEEDED',
 
+  // ── Cereal sale contracts (KAN-73) ────────────────────────────────────────
+  /** The delivery dates of a sale contract add up to more kg than the contract. */
+  DELIVERY_EXCEEDS_CONTRACT  = 'DELIVERY_EXCEEDS_CONTRACT',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',
