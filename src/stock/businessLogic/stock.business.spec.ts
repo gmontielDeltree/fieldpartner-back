@@ -172,4 +172,24 @@ describe('StockBusiness', () => {
       'INVALID_REFERENCE',
     );
   });
+
+  it('KAN-73: commitCropWithin adds up the changes of one balance and locks the balances in key order', async () => {
+    await business.commitCropWithin(tx as any, 'acc-1', [
+      { campaignId: 'c2', cropId: 'soja', deltaKg: -40 },
+      { campaignId: 'c1', zafra: ' 2026 ', cropId: 'maiz', deltaKg: 25 },
+      { campaignId: 'c2', cropId: 'soja', deltaKg: 40 },
+    ]);
+    // c2/soja nets to 0: not touched. c1 gets its 25 kg.
+    expect(repo.lockCropBalance.mock.calls).toEqual([['acc-1', { campaignId: 'c1', zafra: '2026', cropId: 'maiz' }, tx]]);
+    expect(repo.updateCropBalance.mock.calls[0][1].committedKg.toNumber()).toBe(125);
+  });
+
+  it('KAN-73: commitCropWithin never leaves the committed amount below zero', async () => {
+    await business.commitCropWithin(tx as any, 'acc-1', [
+      { campaignId: 'c2', cropId: 'soja', deltaKg: 10 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: -500 },
+    ]);
+    expect(repo.lockCropBalance.mock.calls.map((c) => c[1].campaignId)).toEqual(['c1', 'c2']);
+    expect(repo.updateCropBalance.mock.calls[0][1].committedKg.toNumber()).toBe(0);
+  });
 });

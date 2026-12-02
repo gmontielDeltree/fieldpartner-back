@@ -1,0 +1,20 @@
+meta {
+  name: Sale Contract By Number
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/contract-sale-cereals?accountId={{accountId}}&contractNumber=1
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+  contractNumber: 1
+}
+
+headers {
+  Content-Type: application/json
+}

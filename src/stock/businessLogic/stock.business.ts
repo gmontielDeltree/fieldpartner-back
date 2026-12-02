@@ -29,6 +29,23 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+/** Campaign + zafra + crop of a row of `crop_balances`. */
+export interface CropBalanceKey {
+  campaignId: string;
+  zafra: string;
+  cropId: string;
+}
+
+/** Kg added to (or taken from, when negative) the committed amount of one crop balance. */
+export interface CropCommitChange {
+  campaignId: string;
+  zafra?: string | null;
+  cropId: string;
+  deltaKg: number | Prisma.Decimal;
+}
+
+const cropBalanceKeyText = (key: CropBalanceKey) => [key.campaignId, key.zafra, key.cropId].join('|');
+
 /** A change on one balance row: what moves and the movement it leaves. */
 export interface PlannedChange {
   key: StockKey;
@@ -158,7 +175,7 @@ export class StockBusiness {
     return this.apply(accountId, userId, changes, info, null, tx);
   }
 
-  /** Committed grain of sale contracts (KAN-73 will derive it from the contracts). */
+  /** Committed grain by hand (`POST /crop-balances/commit`). Sale contracts commit with `commitCropWithin`. */
   commitCrop(accountId: string, dto: CommitCropDto): Promise<CropBalanceDto> {
     return this.changeCropBalance(accountId, dto, (amounts) => commitCrop(amounts, toDecimal(dto.deltaKg)));
   }
@@ -166,6 +183,28 @@ export class StockBusiness {
   /** Delivered grain of deposit certificates: it also leaves the committed amount. */
   deliverCrop(accountId: string, dto: DeliverCropDto): Promise<CropBalanceDto> {
     return this.changeCropBalance(accountId, dto, (amounts) => deliverCrop(amounts, toDecimal(dto.kg)));
+  }
+
+  /**
+   * Committed grain of sale contracts (KAN-73), inside the caller's transaction: each change
+   * adds (or takes, when negative) kg to the committed amount of its campaign + zafra + crop.
+   * Changes on the same row are added up first, and the rows are locked in key order so two
+   * contracts never deadlock. Campaign and crop are validated by the caller.
+   */
+  async commitCropWithin(tx: Tx, accountId: string, changes: CropCommitChange[]): Promise<void> {
+    const byKey = new Map<string, { key: CropBalanceKey; delta: Prisma.Decimal }>();
+    for (const change of changes) {
+      const key = { campaignId: change.campaignId, zafra: (change.zafra ?? '').trim(), cropId: change.cropId };
+      const text = cropBalanceKeyText(key);
+      const current = byKey.get(text)?.delta ?? toDecimal(0);
+      byKey.set(text, { key, delta: current.plus(toDecimal(change.deltaKg)) });
+    }
+    const ordered = [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [, { key, delta }] of ordered) {
+      if (delta.isZero()) continue;
+      const { id, ...amounts } = await this.stocks.lockCropBalance(accountId, key, tx);
+      await this.stocks.updateCropBalance(id, commitCrop(amounts, delta), tx);
+    }
   }
 
   // ── internals ─────────────────────────────────────────────────────────────
