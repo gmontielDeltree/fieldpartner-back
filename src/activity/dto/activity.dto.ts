@@ -1,0 +1,108 @@
+import { Prisma } from '@prisma/client';
+import { Plain, plain } from './plain';
+
+const ORDER = { orderBy: { position: 'asc' } } as const;
+
+/** Controlled response shape for activities. */
+export const ACTIVITY_SELECT = {
+  id: true,
+  accountId: true,
+  cycleId: true,
+  cycle: { select: { campaignId: true, zafra: true, lotId: true, cropId: true, lot: { select: { fieldId: true } } } },
+  type: true,
+  status: true,
+  date: true,
+  hectares: true,
+  contractorId: true,
+  engineerId: true,
+  comment: true,
+  estimatedYield: true,
+  estimatedYieldTotal: true,
+  estimatedHarvestPrice: true,
+  fertilization: true,
+  phytosanitary: true,
+  temperatureMin: true,
+  temperatureMax: true,
+  humidityMin: true,
+  humidityMax: true,
+  windMin: true,
+  windMax: true,
+  totalCost: true,
+  createdAt: true,
+  updatedAt: true,
+  sowing: {
+    select: {
+      seedWeight1000: true,
+      targetDensity: true,
+      totalSeeds: true,
+      rowSpacing: true,
+      sowingType: true,
+      depth: true,
+      inoculantBrand: true,
+      inoculantFormulation: true,
+    },
+  },
+  supplies: {
+    select: {
+      id: true,
+      inputId: true,
+      dosePerHa: true,
+      totalQuantity: true,
+      hectares: true,
+      unitPrice: true,
+      totalCost: true,
+      depositId: true,
+      location: true,
+      lotNumber: true,
+    },
+    ...ORDER,
+  },
+  services: {
+    select: {
+      id: true,
+      laborServiceId: true,
+      description: true,
+      contractorId: true,
+      units: true,
+      unitPrice: true,
+      totalCost: true,
+      comment: true,
+    },
+    ...ORDER,
+  },
+  vehicles: { select: { id: true, vehicleId: true, hours: true }, ...ORDER },
+} as const satisfies Prisma.ActivitySelect;
+
+export type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>;
+
+type Lines = 'cycle' | 'sowing' | 'supplies' | 'services' | 'vehicles' | 'createdAt' | 'updatedAt';
+
+export type ActivityDto = Plain<Omit<ActivityRow, Lines>> & {
+  /** The cycle's keys (the screens filter by them). */
+  campaignId: string;
+  zafra: string;
+  lotId: string;
+  fieldId: string;
+  cropId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  sowing: Plain<NonNullable<ActivityRow['sowing']>> | null;
+  supplies: Plain<ActivityRow['supplies'][number]>[];
+  services: Plain<ActivityRow['services'][number]>[];
+  vehicles: Plain<ActivityRow['vehicles'][number]>[];
+};
+
+export const toActivityDto = ({ cycle, sowing, supplies, services, vehicles, createdAt, updatedAt, ...row }: ActivityRow): ActivityDto => ({
+  ...plain(row),
+  campaignId: cycle.campaignId,
+  zafra: cycle.zafra,
+  lotId: cycle.lotId,
+  fieldId: cycle.lot.fieldId,
+  cropId: cycle.cropId,
+  createdAt,
+  updatedAt,
+  sowing: sowing ? plain(sowing) : null,
+  supplies: supplies.map((l) => plain(l)),
+  services: services.map((l) => plain(l)),
+  vehicles: vehicles.map((l) => plain(l)),
+});

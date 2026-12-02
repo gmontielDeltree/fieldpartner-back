@@ -1,0 +1,27 @@
+meta {
+  name: Crop Cycle Valuation
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/crop-cycles/{{cropCycleId}}/valuation
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "historicalYield": 3200,
+    "alternativeCurrency": "USD",
+    "alternativeRate": 1000,
+    "alternativeOperation": "DIVIDE",
+    "futurePrice": 250,
+    "supplyPrices": [{ "itemId": "{{inputId}}", "unitPrice": 9.5 }],
+    "servicePrices": [{ "itemId": "{{laborServiceId}}", "unitPrice": 13 }]
+  }
+}

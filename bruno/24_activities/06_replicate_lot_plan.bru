@@ -1,0 +1,23 @@
+meta {
+  name: Replicate Lot Plan
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/crop-cycles/replicate-lot
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "campaignId": "{{campaignId}}",
+    "sourceLotId": "{{lotId}}",
+    "targetLotIds": ["{{otherLotId}}"]
+  }
+}

@@ -82,6 +82,18 @@ export enum BusinessErrorCode {
   /** The campaign is CLOSED: its expenses can no longer be created, edited or deleted. */
   CAMPAIGN_CLOSED            = 'CAMPAIGN_CLOSED',
 
+  // ── Activities and crop cycles (KAN-76) ───────────────────────────────────
+  /** The cycle's dates overlap another cycle of the same lot in the campaign. */
+  CYCLE_OVERLAPS             = 'CYCLE_OVERLAPS',
+  /** A cycle has at most one HARVEST labor. */
+  CYCLE_ALREADY_HAS_HARVEST  = 'CYCLE_ALREADY_HAS_HARVEST',
+  /** The cycle has labors scheduled or executed: it cannot be deleted. */
+  CYCLE_HAS_ACTIVITIES       = 'CYCLE_HAS_ACTIVITIES',
+  /** The labor is executed: it can no longer change. */
+  ACTIVITY_EXECUTED          = 'ACTIVITY_EXECUTED',
+  /** The destination campaign already has a plan. */
+  CAMPAIGN_HAS_PLAN          = 'CAMPAIGN_HAS_PLAN',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

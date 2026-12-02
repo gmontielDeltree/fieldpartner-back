@@ -297,6 +297,20 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   conceptos; sin valor unidad queda el total cargado) y `totalValueAlt` (total / cotización) se calcula en la
   respuesta. Con la campaña `CLOSED` no se crea, edita (ni se mueve desde o hacia ella) ni borra: 409
   `CAMPAIGN_CLOSED`; la respuesta trae `isClosed`. Arranca de cero, sin importador.
+- **Ciclos y labores (KAN-76):** módulo `src/activity/` con `/crop-cycles` (`?campaignId=&lotId=&fieldId=`, `PUT|DELETE
+  /:id/valuation`, `POST /copy-campaign`, `POST /replicate-lot`) y `/activities` (`?cycleId=&campaignId=&lotId=&status=`).
+  Antes era la base CouchDB `fields` (`ciclo:`, `planactividad:` + líneas, `actividad:`, `ejecucion:`). **Una sola fila
+  por labor** desde el plan hasta la ejecución (decisión del usuario): estado `PLANNED` (planificación anual, sin reserva)
+  → `SCHEDULED` (agenda del lote) → `EXECUTED` (solo lectura, 409 `ACTIVITY_EXECUTED`). El ciclo es campaña + zafra +
+  lote (del layout de la campaña, no archivado) + cultivo opcional; los ciclos de un lote en la campaña no se superponen
+  (409 `CYCLE_OVERLAPS`, con el lote bloqueado) y un ciclo tiene a lo sumo una cosecha (409 `CYCLE_ALREADY_HAS_HARVEST`,
+  con el ciclo bloqueado). Orden de bloqueo: labor → ciclo (el borrado del ciclo bloquea antes sus labores). Las líneas
+  (`activity_supplies`/`_services`/`_vehicles`, más `activity_sowing_details` 1:1) se reemplazan enteras cuando vienen y
+  el total lo calcula el back (insumo = cantidad total o dosis × ha, × precio; servicio = unidades × precio). La
+  valorización del plan va en columnas del ciclo + `crop_cycle_supply_prices` / `_service_prices`. Copiar el plan a
+  otra campaña (sin plan, misma cantidad de zafras, por posición) o a otros lotes (escalado por hectáreas: declaradas o
+  geométricas) crea labores `PLANNED` sin valorizar. Campaña cerrada: 409 `CAMPAIGN_CLOSED`. Arranca de cero.
+  `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

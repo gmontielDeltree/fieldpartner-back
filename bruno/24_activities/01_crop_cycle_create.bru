@@ -1,0 +1,26 @@
+meta {
+  name: Create Crop Cycle
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/crop-cycles
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "campaignId": "{{campaignId}}",
+    "zafra": "",
+    "lotId": "{{lotId}}",
+    "cropId": "crop-soy",
+    "startDate": "2026-10-01",
+    "endDate": "2027-04-30"
+  }
+}

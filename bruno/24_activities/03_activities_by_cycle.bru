@@ -1,0 +1,15 @@
+meta {
+  name: Activities By Cycle
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/activities?cycleId={{cropCycleId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  cycleId: {{cropCycleId}}
+}
