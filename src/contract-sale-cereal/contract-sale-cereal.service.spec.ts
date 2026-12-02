@@ -14,6 +14,7 @@ describe('ContractSaleCerealService (KAN-73)', () => {
     repository = {
       findAll: jest.fn().mockResolvedValue([]),
       findOne: jest.fn().mockResolvedValue(null),
+      deliveredKgOf: jest.fn(async (ids: string[]) => new Map(ids.map((id) => [id, 320]))),
       findDeliveryDate: jest.fn().mockResolvedValue({ id: 'd1' }),
       updateDeliveryDate: jest.fn(async (id, data) => ({
         id,
@@ -31,6 +32,13 @@ describe('ContractSaleCerealService (KAN-73)', () => {
     await service.findAll(admin, { contractNumber: 3 });
     expect(repository.findAll).toHaveBeenCalledWith('acc-1', { contractNumber: 3 });
     await expect(service.findAll(admin, { accountId: 'acc-2' })).rejects.toThrow();
+  });
+
+  it('every contract comes with its delivered kg (deposit certificates), not stored in the contract', async () => {
+    repository.findAll.mockResolvedValue([{ id: 'csc-1', contractDate: new Date('2026-12-02T00:00:00.000Z'), kg: new Prisma.Decimal(1000), deliveryDates: [], brokerPercentage: null, brokerAmountValue: null, commissionAgentPercentage: null, commissionAgentAmountValue: null, kms: null, quintalQuote: null, valueQuote: null, usdQuote: null, valueUsdQuote: null, amountValue: null, valueCollected: null }]);
+    const [dto] = await service.findAll(admin, {});
+    expect(repository.deliveredKgOf).toHaveBeenCalledWith(['csc-1']);
+    expect(dto).toMatchObject({ id: 'csc-1', deliveredKg: 320 });
   });
 
   it('a contract of another account is a 404', async () => {

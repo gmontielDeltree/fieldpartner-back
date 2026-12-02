@@ -36,6 +36,7 @@ import { CorporateContractModule } from './corporate-contract/corporate-contract
 import { ProductiveUnitModule } from './productive-unit/productive-unit.module';
 import { ContractSaleCerealModule } from './contract-sale-cereal/contract-sale-cereal.module';
 import { TransportDocumentModule } from './transport-document/transport-document.module';
+import { CertificateDepositModule } from './certificate-deposit/certificate-deposit.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -84,6 +85,7 @@ import { UsersModule } from './users/users.module';
     ProductiveUnitModule,
     ContractSaleCerealModule,
     TransportDocumentModule,
+    CertificateDepositModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

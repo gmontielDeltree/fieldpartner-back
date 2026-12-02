@@ -192,6 +192,27 @@ export class StockBusiness {
    * contracts never deadlock. Campaign and crop are validated by the caller.
    */
   async commitCropWithin(tx: Tx, accountId: string, changes: CropCommitChange[]): Promise<void> {
+    await this.changeCropBalancesWithin(tx, accountId, changes, commitCrop);
+  }
+
+  /**
+   * Delivered grain of deposit certificates (KAN-73), inside the caller's transaction: each change
+   * adds kg to the delivered amount of its campaign + zafra + crop and leaves the committed amount
+   * (never below zero). Same order and grouping as `commitCropWithin`.
+   */
+  async deliverCropWithin(tx: Tx, accountId: string, changes: CropCommitChange[]): Promise<void> {
+    await this.changeCropBalancesWithin(tx, accountId, changes, deliverCrop);
+  }
+
+  // ── internals ─────────────────────────────────────────────────────────────
+
+  /** Adds the changes up per campaign + zafra + crop and applies them, rows locked in key order. */
+  private async changeCropBalancesWithin(
+    tx: Tx,
+    accountId: string,
+    changes: CropCommitChange[],
+    apply: (amounts: CropAmounts, kg: Prisma.Decimal) => CropAmounts,
+  ): Promise<void> {
     const byKey = new Map<string, { key: CropBalanceKey; delta: Prisma.Decimal }>();
     for (const change of changes) {
       const key = { campaignId: change.campaignId, zafra: (change.zafra ?? '').trim(), cropId: change.cropId };
@@ -203,11 +224,9 @@ export class StockBusiness {
     for (const [, { key, delta }] of ordered) {
       if (delta.isZero()) continue;
       const { id, ...amounts } = await this.stocks.lockCropBalance(accountId, key, tx);
-      await this.stocks.updateCropBalance(id, commitCrop(amounts, delta), tx);
+      await this.stocks.updateCropBalance(id, apply(amounts, delta), tx);
     }
   }
-
-  // ── internals ─────────────────────────────────────────────────────────────
 
   private async apply(
     accountId: string,

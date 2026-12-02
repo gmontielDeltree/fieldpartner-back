@@ -238,7 +238,6 @@ model Crop {
   cropBalances        CropBalance[]
   exitFields          ExitField[]
   contractSaleCereals ContractSaleCereal[]
-  certificateDeposits CertificateDeposit[]
   campaignExpenses    CampaignExpense[]
 
   @@map("crops")
@@ -1477,7 +1476,7 @@ model TransportDocument {
   createdAt                     DateTime                @default(now())
   updatedAt                     DateTime                @updatedAt
 
-  certificateLinks CertificateDepositTransport[]
+  certificateRow CertificateDepositTransport?
 
   @@unique([accountId, documentNumber])
   @@index([contractId])
@@ -1494,54 +1493,99 @@ enum TransportDocumentStatus {
   DELIVERED
 }
 
+/// Deposit certificate (KAN-73): the electronic certificate (COE) of grain received in a third
+/// party's plant. The COE is unique per account. Each row is a transport document of the account
+/// (unique: a document is certified once); creating it marks the documents DELIVERED and adds the
+/// rows' net kg to the delivered grain of each document's field exit (campaign + zafra + crop), in
+/// one transaction. Header data (depositary, depositor, rates, weights, services) is a copy of the
+/// certificate. There is no edit or delete.
 model CertificateDeposit {
-  id                      String    @id @default(uuid())
-  accountId               String
-  account                 Account   @relation(fields: [accountId], references: [id])
-  campaignId              String?
-  campaign                Campaign? @relation(fields: [campaignId], references: [id])
-  cropId                  String?
-  crop                    Crop?     @relation(fields: [cropId], references: [id])
-  certificateFile         String?
-  analysisNumber          String?
-  grade                   String?
-  electronicCertification Json?
-  depositary              Json?
-  depositor               Json?
-  grossWeight             Float?
-  netWeight               Float?
-  mermaVolatile           Float?
-  mermaDrying             Float?
-  mermaScreening          Float?
-  services                Json?
-  creationDate            DateTime?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  id                         String    @id @default(uuid())
+  accountId                  String
+  account                    Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  coe                        String
+  issueDate                  DateTime? @db.Date
+  certificateType            String?
+  grainAndType               String?
+  campaignYear               Int?
+  /// The campaign chosen on the header (optional): delivered grain goes by each document.
+  campaignId                 String?
+  campaign                   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  certificateFile            String?
+  plantNumber                String?
+  depositaryBusinessName     String?
+  depositaryAddress          String?
+  depositaryLocality         String?
+  depositaryProvince         String?
+  depositaryTaxCode          String?
+  depositaryVatCondition     String?
+  depositorBusinessName      String?
+  depositorAddress           String?
+  depositorLocality          String?
+  depositorProvince          String?
+  depositorTaxCode           String?
+  depositorVatCondition      String?
+  depositorGrossIncomeNumber String?
+  storageRate                Decimal?  @db.Decimal(18, 4)
+  haulageRate                Decimal?  @db.Decimal(18, 4)
+  generalExpensesRate        Decimal?  @db.Decimal(18, 4)
+  screeningRate              Decimal?  @db.Decimal(18, 4)
+  dryingFromPercentage       Decimal?  @db.Decimal(18, 4)
+  dryingToPercentage         Decimal?  @db.Decimal(18, 4)
+  dryingRate                 Decimal?  @db.Decimal(18, 4)
+  excessRate                 Decimal?  @db.Decimal(18, 4)
+  otherRate                  Decimal?  @db.Decimal(18, 4)
+  ratesObservations          String?
+  grossWeight                Decimal?  @db.Decimal(18, 4)
+  mermaVolatile              Decimal?  @db.Decimal(18, 4)
+  mermaDrying                Decimal?  @db.Decimal(18, 4)
+  mermaScreening             Decimal?  @db.Decimal(18, 4)
+  netWeight                  Decimal?  @db.Decimal(18, 4)
+  paymentMethod              String?
+  generalExpensesAmount      Decimal?  @db.Decimal(18, 4)
+  vatRate                    String?
+  vatAmount                  Decimal?  @db.Decimal(18, 4)
+  screeningAmount            Decimal?  @db.Decimal(18, 4)
+  nonTaxedAmount             Decimal?  @db.Decimal(18, 4)
+  dryingAmount               Decimal?  @db.Decimal(18, 4)
+  vatPerceptions             Decimal?  @db.Decimal(18, 4)
+  otherAmount                Decimal?  @db.Decimal(18, 4)
+  otherPerceptions           Decimal?  @db.Decimal(18, 4)
+  totalAmount                Decimal?  @db.Decimal(18, 4)
+  additionalData             String?
+  analysisNumber             String?
+  grade                      String?
+  proteinContent             String?
+  factor                     String?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
-  transportLinks CertificateDepositTransport[]
+  transports CertificateDepositTransport[]
 
+  @@unique([accountId, coe])
+  @@index([accountId, issueDate])
   @@map("certificate_deposits")
 }
 
+/// A row of a deposit certificate: one transport document and what the plant confirmed for it.
 model CertificateDepositTransport {
   id                  String             @id @default(uuid())
   certificateId       String
   certificate         CertificateDeposit @relation(fields: [certificateId], references: [id], onDelete: Cascade)
-  transportDocumentId String
-  transportDocument   TransportDocument  @relation(fields: [transportDocumentId], references: [id])
-  certificateNumber   String?
-  billNumber          String?
-  billDate            DateTime?
-  netKg               Float?
-  mermaScreeningKg    Float?
-  screeningRate       Float?
-  screeningAmount     Float?
-  humidityDrying      Float?
-  mermaDryingKg       Float?
-  dryingRate          Float?
-  dryingAmount        Float?
+  transportDocumentId String             @unique
+  transportDocument   TransportDocument  @relation(fields: [transportDocumentId], references: [id], onDelete: Restrict)
+  documentDate        DateTime?          @db.Date
+  netKg               Decimal            @db.Decimal(18, 4)
+  mermaScreeningKg    Decimal?           @db.Decimal(18, 4)
+  screeningRate       Decimal?           @db.Decimal(18, 4)
+  screeningAmount     Decimal?           @db.Decimal(18, 4)
+  dryingHumidity      Decimal?           @db.Decimal(18, 4)
+  mermaDryingKg       Decimal?           @db.Decimal(18, 4)
+  dryingRate          Decimal?           @db.Decimal(18, 4)
+  dryingAmount        Decimal?           @db.Decimal(18, 4)
   createdAt           DateTime           @default(now())
 
+  @@index([certificateId])
   @@map("certificate_deposit_transports")
 }
 

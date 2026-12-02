@@ -10,6 +10,7 @@ import { ContractSaleCerealQueryDto } from './dto/contract-sale-cereal-query.dto
 import {
   ContractDeliveryDateDto,
   ContractSaleCerealDto,
+  ContractSaleCerealRow,
   toContractDeliveryDateDto,
   toContractSaleCerealDto,
 } from './dto/contract-sale-cereal.dto';
@@ -27,24 +28,23 @@ export class ContractSaleCerealService {
 
   async create(dto: CreateContractSaleCerealDto, caller: Caller, accountId?: string): Promise<ContractSaleCerealDto> {
     const target = resolveTargetAccount(caller, accountId);
-    return toContractSaleCerealDto(await this.business.create(target, dto));
+    return toContractSaleCerealDto(await this.business.create(target, dto)); // a new contract has nothing delivered
   }
 
   async findAll(caller: Caller, query: ContractSaleCerealQueryDto): Promise<ContractSaleCerealDto[]> {
     const { accountId, ...filter } = query;
-    const rows = await this.repository.findAll(resolveTargetAccount(caller, accountId), filter);
-    return rows.map(toContractSaleCerealDto);
+    return this.withDelivered(await this.repository.findAll(resolveTargetAccount(caller, accountId), filter));
   }
 
   /** 404 both when it does not exist and when it belongs to another account. */
   async findOne(id: string, caller: Caller): Promise<ContractSaleCerealDto> {
     const found = await this.repository.findOne(id, accountFilter(caller));
     if (!found) throw new NotFoundException(`Sale contract ${id} not found`);
-    return toContractSaleCerealDto(found);
+    return (await this.withDelivered([found]))[0];
   }
 
   async update(id: string, dto: UpdateContractSaleCerealDto, caller: Caller): Promise<ContractSaleCerealDto> {
-    return toContractSaleCerealDto(await this.business.update(id, accountFilter(caller), dto));
+    return (await this.withDelivered([await this.business.update(id, accountFilter(caller), dto)]))[0];
   }
 
   /** The delivery tracking screen: delivered kg and done flag of one date. Kg committed do not change. */
@@ -61,5 +61,11 @@ export class ContractSaleCerealService {
       ...(dto.isCompleted !== undefined && { isCompleted: dto.isCompleted }),
     });
     return toContractDeliveryDateDto(row);
+  }
+
+  /** The response with the kg delivered (deposit certificates of its transport documents). */
+  private async withDelivered(rows: ContractSaleCerealRow[]): Promise<ContractSaleCerealDto[]> {
+    const delivered = await this.repository.deliveredKgOf(rows.map((r) => r.id));
+    return rows.map((row) => toContractSaleCerealDto(row, delivered.get(row.id) ?? 0));
   }
 }

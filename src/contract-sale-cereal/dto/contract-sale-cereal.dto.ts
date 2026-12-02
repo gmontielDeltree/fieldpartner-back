@@ -90,14 +90,17 @@ export interface ContractSaleCerealDto {
   createdAt: Date;
   updatedAt: Date;
   deliveryDates: ContractDeliveryDateDto[];
+  /** Kg delivered: the deposit certificate rows of the contract's transport documents. Not stored. */
+  deliveredKg: number;
 }
 
 const num = (value: Prisma.Decimal | null): number | null => (value === null ? null : value.toNumber());
 const day = (value: Date): string => value.toISOString().slice(0, 10);
 
 /** Amounts are `numeric` in the database and plain numbers in the API; dates are `YYYY-MM-DD`. */
-export const toContractSaleCerealDto = (row: ContractSaleCerealRow): ContractSaleCerealDto => ({
+export const toContractSaleCerealDto = (row: ContractSaleCerealRow, deliveredKg = 0): ContractSaleCerealDto => ({
   ...row,
+  deliveredKg,
   contractDate: day(row.contractDate),
   brokerPercentage: num(row.brokerPercentage),
   brokerAmountValue: num(row.brokerAmountValue),

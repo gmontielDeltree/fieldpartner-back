@@ -36,7 +36,6 @@ describe('TransportDocumentBusiness (KAN-73)', () => {
         ids.map((id) => ({ id, documentNumber: `CP-${id}`, status: TransportDocumentStatus.GENERATED })),
       ),
       markDelivered: jest.fn(),
-      findMany: jest.fn().mockResolvedValue([]),
     };
     const prisma = { $transaction: jest.fn((fn) => fn(tx)) };
     business = new TransportDocumentBusiness(prisma as any, documents as any);
@@ -131,7 +130,7 @@ describe('TransportDocumentBusiness (KAN-73)', () => {
   });
 
   it('deliver: locks every document, all of them DELIVERED or none', async () => {
-    await business.deliver('acc-1', ['b', 'a', 'b']);
+    await business.deliverWithin(tx as any, 'acc-1', ['b', 'a', 'b']);
     expect(documents.lockMany).toHaveBeenCalledWith('acc-1', ['b', 'a'], tx);
     expect(documents.markDelivered).toHaveBeenCalledWith(['b', 'a'], tx);
 
@@ -139,7 +138,7 @@ describe('TransportDocumentBusiness (KAN-73)', () => {
       { id: 'a', documentNumber: 'CP-a', status: TransportDocumentStatus.DELIVERED },
       { id: 'b', documentNumber: 'CP-b', status: TransportDocumentStatus.GENERATED },
     ]);
-    expect(await codeOf(business.deliver('acc-1', ['a', 'b']))).toBe('TRANSPORT_DOCUMENT_DELIVERED');
+    expect(await codeOf(business.deliverWithin(tx as any, 'acc-1', ['a', 'b']))).toBe('TRANSPORT_DOCUMENT_DELIVERED');
     expect(documents.markDelivered).toHaveBeenCalledTimes(1);
   });
 });

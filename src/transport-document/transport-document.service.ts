@@ -39,9 +39,4 @@ export class TransportDocumentService {
   async update(id: string, dto: UpdateTransportDocumentDto, caller: Caller): Promise<TransportDocumentDto> {
     return toTransportDocumentDto(await this.business.update(id, accountFilter(caller), dto));
   }
-
-  async deliver(ids: string[], caller: Caller, accountId?: string): Promise<TransportDocumentDto[]> {
-    const rows = await this.business.deliver(resolveTargetAccount(caller, accountId), ids);
-    return rows.map(toTransportDocumentDto);
-  }
 }

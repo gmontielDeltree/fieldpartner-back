@@ -135,15 +135,10 @@ export class TransportDocumentBusiness {
     });
   }
 
-  /** Marks the documents DELIVERED, all or none (the deposit certificate includes them). */
-  async deliver(accountId: string, ids: string[]): Promise<TransportDocumentRow[]> {
-    return this.prisma.$transaction(async (tx) => {
-      await this.deliverWithin(tx, accountId, ids);
-      return this.documents.findMany([...new Set(ids)], tx);
-    });
-  }
-
-  /** Same, inside the caller's transaction (the deposit certificate of phase 4). */
+  /**
+   * Marks the documents DELIVERED, all or none, inside the caller's transaction (the deposit
+   * certificate): rows locked in id order, 409 when one is already delivered.
+   */
   async deliverWithin(tx: Tx, accountId: string, ids: string[]): Promise<void> {
     const unique = [...new Set(ids)];
     const rows = await this.documents.lockMany(accountId, unique, tx);
