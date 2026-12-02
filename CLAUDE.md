@@ -262,17 +262,27 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `DELIVERY_EXCEEDS_CONTRACT`, también al bajar los kg). La zafra es opcional (el formulario no la pide); si viene,
   de la campaña. `amountValue` (kg / 100 × cotización por quintal) y `valueUsdQuote` (kg × USD por kg) los calcula
   el back; la moneda, si no viene, es la de la cuenta. Sociedad, campaña, destino y terceros se validan contra la
-  cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: sale de
-  los certificados (fase 4). Arranca de cero, sin importador.
-- **Cartas de porte (KAN-73):** `/transport-documents` (`?documentNumber=`, `?contractId=`), `PATCH /transport-documents/:id`
-  y `POST /transport-documents/deliver` (`{ids}`); no hay DELETE. El número es único por cuenta (P2002 → 409). Sociedad,
+  cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: la
+  respuesta trae `deliveredKg`, la suma de los renglones de certificado de sus cartas de porte. Arranca de cero, sin
+  importador.
+- **Cartas de porte (KAN-73):** `/transport-documents` (`?documentNumber=`, `?contractId=`) y `PATCH /transport-documents/:id`;
+  no hay DELETE. El número es único por cuenta (P2002 → 409). Sociedad,
   salida de campo, contrato de venta y vehículos son FK de la cuenta (`RESTRICT`: borrar un vehículo o una sociedad en uso
   da 409); la categoría es un código de `entity_categories`; los CUIT y datos del formulario de AFIP quedan como texto.
   El neto lo calcula el back (bruto − tara; tara mayor → 400 `INVALID_WEIGHT`). Nace `GENERATED` y el body no trae el
-  estado: `deliver` pasa las cartas de un certificado a `DELIVERED`, todas o ninguna (una ya entregada → 409
-  `TRANSPORT_DOCUMENT_DELIVERED` con `details.documentNumbers`), y una entregada ya no se edita (409). La edición y la
-  entrega bloquean las filas (`FOR UPDATE`, la entrega en orden de id). `TransportDocumentBusiness.deliverWithin` corre
-  en la transacción del que llama (el certificado de la fase 4). Arranca de cero, sin importador.
+  estado: el certificado de depósito la pasa a `DELIVERED` (`TransportDocumentBusiness.deliverWithin`, en su
+  transacción, todas o ninguna; una ya entregada → 409 `TRANSPORT_DOCUMENT_DELIVERED` con `details.documentNumbers`), y
+  una entregada ya no se edita (409). La edición y la entrega bloquean las filas (`FOR UPDATE`, la entrega en orden de
+  id). Arranca de cero, sin importador.
+- **Certificados de depósito (KAN-73):** `/certificate-deposits` (`?coe=`); solo alta y lectura (no hay PATCH ni DELETE:
+  el certificado ya entregó el grano). COE único por cuenta (409). Cada renglón es una carta de porte **de la cuenta**,
+  por número (decisión del usuario: hay que cargar las cartas antes; si falta alguna, 400 `INVALID_REFERENCE` con
+  `details.documentNumbers`), una sola vez por certificado y una sola vez en total (`transportDocumentId` único). El alta
+  es **una** transacción: certificado + renglones + cartas a `DELIVERED` (`deliverWithin`) + entregado en
+  `crop_balances` (`StockBusiness.deliverCropWithin`, que también baja lo comprometido sin pasar de 0) con los kg de
+  cada renglón en la campaña + zafra + cultivo **de la salida de campo de su carta** (el formulario no carga el cultivo
+  y la campaña del encabezado es opcional). Encabezado (depositario, depositante, tarifas, pesos, servicios) en columnas
+  planas, importes en `Decimal`. La respuesta trae `deliveredKg` (suma de los renglones). Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

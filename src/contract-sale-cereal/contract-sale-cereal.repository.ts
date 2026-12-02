@@ -65,6 +65,18 @@ export class ContractSaleCerealRepository {
     });
   }
 
+  /** Kg delivered per contract: certificate rows of its transport documents (contracts without any are left out). */
+  async deliveredKgOf(contractIds: string[]): Promise<Map<string, number>> {
+    if (!contractIds.length) return new Map();
+    const rows = await this.prisma.$queryRaw<{ contractId: string; kg: Prisma.Decimal }[]>`
+      SELECT td."contractId" AS "contractId", SUM(r."netKg") AS kg
+      FROM certificate_deposit_transports r
+      JOIN transport_documents td ON td.id = r."transportDocumentId"
+      WHERE td."contractId" IN (${Prisma.join(contractIds)})
+      GROUP BY td."contractId"`;
+    return new Map(rows.map((r) => [r.contractId, new Prisma.Decimal(r.kg).toNumber()]));
+  }
+
   // ── Writes (inside the business transaction) ──────────────────────────────
 
   create(data: Prisma.ContractSaleCerealUncheckedCreateInput, db: Db): Promise<ContractSaleCerealRow> {

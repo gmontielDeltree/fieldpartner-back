@@ -31,7 +31,7 @@ describe('TransportDocumentService (KAN-73)', () => {
 
   beforeEach(() => {
     repository = { findAll: jest.fn().mockResolvedValue([row()]), findOne: jest.fn().mockResolvedValue(null) };
-    business = { create: jest.fn(), update: jest.fn(), deliver: jest.fn().mockResolvedValue([]) };
+    business = { create: jest.fn(), update: jest.fn() };
     service = new TransportDocumentService(repository as any, business as any);
   });
 
@@ -61,11 +61,5 @@ describe('TransportDocumentService (KAN-73)', () => {
     expect(business.update).toHaveBeenCalledWith('td-1', 'acc-1', { observations: 'x' });
     await service.update('td-1', {} as any, general);
     expect(business.update).toHaveBeenLastCalledWith('td-1', undefined, {});
-  });
-
-  it('delivering is for the caller account; another one in ?accountId= is a 403', async () => {
-    await service.deliver(['td-1'], admin);
-    expect(business.deliver).toHaveBeenCalledWith('acc-1', ['td-1']);
-    await expect(service.deliver(['td-1'], admin, 'acc-2')).rejects.toThrow();
   });
 });

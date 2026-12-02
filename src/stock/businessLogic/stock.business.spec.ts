@@ -192,4 +192,15 @@ describe('StockBusiness', () => {
     expect(repo.lockCropBalance.mock.calls.map((c) => c[1].campaignId)).toEqual(['c1', 'c2']);
     expect(repo.updateCropBalance.mock.calls[0][1].committedKg.toNumber()).toBe(0);
   });
+
+  it('KAN-73: deliverCropWithin adds the kg to delivered and leaves the committed (never below zero), per balance', async () => {
+    await business.deliverCropWithin(tx as any, 'acc-1', [
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 60 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 70 },
+    ]);
+    expect(repo.lockCropBalance).toHaveBeenCalledTimes(1);
+    const [, amounts] = repo.updateCropBalance.mock.calls[0];
+    expect([amounts.deliveredKg.toNumber(), amounts.committedKg.toNumber()]).toEqual([130, 0]);
+  });
+
 });

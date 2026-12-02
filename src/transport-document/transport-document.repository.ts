@@ -79,14 +79,6 @@ export class TransportDocumentRepository {
     });
   }
 
-  findMany(ids: string[], db: Db): Promise<TransportDocumentRow[]> {
-    return db.transportDocument.findMany({
-      where: { id: { in: ids } },
-      select: TRANSPORT_DOCUMENT_SELECT,
-      orderBy: { documentNumber: 'asc' },
-    });
-  }
-
   // ── References (validated against the account) ────────────────────────────
 
   async companyExists(accountId: string, id: string, db: Db): Promise<boolean> {
