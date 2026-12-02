@@ -165,6 +165,14 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
       ]);
     });
 
+    it('without zafra in the body: the same campaign keeps it, another campaign goes without', async () => {
+      contracts.lock.mockResolvedValue({ id: 'csc-1', accountId: 'acc-1', campaignId: 'c2', zafra: '2026', cropId: 'soja', kg: D(1000), quintalQuote: null, usdQuote: null });
+      await business.update('csc-1', 'acc-1', { campaignId: 'c2', kg: 1000 } as any);
+      expect(contracts.update.mock.calls[0][1].zafra).toBe('2026');
+      await business.update('csc-1', 'acc-1', { campaignId: 'c1' } as any);
+      expect(contracts.update.mock.calls[1][1].zafra).toBe('');
+    });
+
     it('the dates: kept by id, new ones added, missing ones deleted', async () => {
       await business.update('csc-1', 'acc-1', {
         deliveryDates: [
