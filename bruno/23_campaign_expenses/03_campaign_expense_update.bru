@@ -1,0 +1,22 @@
+meta {
+  name: Update Campaign Expense
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/campaign-expenses/{{campaignExpenseId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "alternativeCurrencyRate": 1050,
+    "additionals": [{ "date": "2026-11-05", "expenseTypeName": "Seguro", "amount": 1200 }]
+  }
+}

@@ -1,0 +1,11 @@
+meta {
+  name: Delete Campaign Expense
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/campaign-expenses/{{campaignExpenseId}}
+  body: none
+  auth: none
+}

@@ -1,0 +1,42 @@
+meta {
+  name: Create Campaign Expense
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/campaign-expenses?accountId={{accountId}}
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "campaignId": "{{campaignId}}",
+    "zafra": "",
+    "fieldId": "{{fieldId}}",
+    "lotId": "{{lotId}}",
+    "cropId": "crop-soy",
+    "cropName": "Soja",
+    "hectares": 40,
+    "alternativeCurrency": "USD",
+    "alternativeCurrencyRate": 1000,
+    "inputs": [
+      { "laborName": "Siembra", "inputName": "Semilla", "quantityPerHa": 2, "hectares": 40, "unit": "kg", "unitValue": 10 }
+    ],
+    "harvest": { "cropName": "Soja", "yieldUnit": "Tn", "yieldQuantity": 120, "unitValue": 250 },
+    "services": [{ "service": "Siembra", "units": 40, "unit": "ha", "unitValue": 12.5, "date": "2026-11-01" }],
+    "machineries": [
+      { "vehicleName": "Tractor", "hours": 5, "concepts": [{ "conceptName": "Gasoil", "quantity": 100, "unit": "l", "unitValue": 2 }] }
+    ],
+    "additionals": [{ "date": "2026-11-02", "expenseTypeName": "Flete", "amount": 300 }]
+  }
+}

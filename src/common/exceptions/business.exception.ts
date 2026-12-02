@@ -78,6 +78,10 @@ export enum BusinessErrorCode {
   /** The transport document is in a deposit certificate (DELIVERED): it can no longer change. */
   TRANSPORT_DOCUMENT_DELIVERED = 'TRANSPORT_DOCUMENT_DELIVERED',
 
+  // ── Campaign expenses (KAN-73) ────────────────────────────────────────────
+  /** The campaign is CLOSED: its expenses can no longer be created, edited or deleted. */
+  CAMPAIGN_CLOSED            = 'CAMPAIGN_CLOSED',
+
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',

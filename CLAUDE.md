@@ -283,6 +283,18 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   cada renglón en la campaña + zafra + cultivo **de la salida de campo de su carta** (el formulario no carga el cultivo
   y la campaña del encabezado es opcional). Encabezado (depositario, depositante, tarifas, pesos, servicios) en columnas
   planas, importes en `Decimal`. La respuesta trae `deliveredKg` (suma de los renglones). Arranca de cero, sin importador.
+- **Gastos de campaña (KAN-73):** `/campaign-expenses` (`?campaignId=&zafra=`, `?lotId=`), `PATCH` y `DELETE /:id`.
+  Un gasto por cuenta + campaña + zafra + lote (P2002 → 409). Campaña, campo, lote (del campo) y cultivo son FK de la
+  cuenta (`RESTRICT`: un lote con gasto se archiva, no se borra); zafra opcional y de la campaña. Las líneas van en
+  **tablas normalizadas** (decisión del usuario): `campaign_expense_inputs`, `_harvests` (una), `_services`,
+  `_machineries` + `_machinery_concepts` y `_additionals`, con `position`; las referencias a actividades, labores,
+  sociedades, conceptos, etc. son **texto** (`*Ref` + nombre) porque las actividades siguen en CouchDB hasta KAN-76.
+  Cada array que viene en el body reemplaza entero al guardado (`harvest: null` la borra), en la misma transacción
+  con el gasto bloqueado (`FOR UPDATE`). El total de cada línea lo calcula el back con las fórmulas de la pantalla
+  (insumo = cantidad/ha × ha × valor; servicio = unidades × valor; cosecha = rinde × valor; maquinaria = suma de
+  conceptos; sin valor unidad queda el total cargado) y `totalValueAlt` (total / cotización) se calcula en la
+  respuesta. Con la campaña `CLOSED` no se crea, edita (ni se mueve desde o hacia ella) ni borra: 409
+  `CAMPAIGN_CLOSED`; la respuesta trae `isClosed`. Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
