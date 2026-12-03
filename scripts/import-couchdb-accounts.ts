@@ -136,7 +136,8 @@ async function main() {
       const catalogDoc = catalog.find((c) => str(c.id) === str(doc.licence) || c._id === str(doc.licence));
       const licence = planLicence(doc, usage, catalogDoc, activeUsers, today);
       licence.warnings.forEach((w) => report.warn(w));
-      let licenceTypeId = licenceTypeIds.get(str(catalogDoc?.id) || str(catalogDoc?._id)) ?? null;
+      // Upserted again here (idempotent): in a dry run the platform transaction was rolled back.
+      let licenceTypeId = catalogDoc ? (await importLicenceTypes(tx, [catalogDoc], new Report())).get(str(catalogDoc.id) || catalogDoc._id) ?? null : null;
       if (!licenceTypeId) {
         const label = licenceLabel(doc.licenceType) ?? 'L';
         licenceTypeId = fallbackTypes.find((t) => t.label === label)?.id ?? fallbackTypes[0]?.id ?? null;

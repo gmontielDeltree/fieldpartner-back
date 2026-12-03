@@ -106,14 +106,27 @@ async function main() {
     }
     return null;
   };
+  // Last resort (Lit-era labors name the campaign by name and have no account): the account whose
+  // imported lots carry that legacy lot id, when only one does.
+  const pgToCouch = (pgId: string) => (INTO_ACCOUNT && pgId === INTO_ACCOUNT ? ONLY_ACCOUNT ?? pgId : pgId);
+  const lotAccounts = new Map<string, Set<string>>();
+  for (const l of await prisma.lot.findMany({ select: { legacyId: true, legacyUuid: true, field: { select: { accountId: true } } } })) {
+    for (const k of [l.legacyId, l.legacyUuid].filter((v): v is string => Boolean(v))) {
+      lotAccounts.set(k, new Set([...(lotAccounts.get(k) ?? []), pgToCouch(l.field.accountId)]));
+    }
+  }
+  const accountOfLot = (ref: string | null) => {
+    const set = ref ? lotAccounts.get(ref) : undefined;
+    return set?.size === 1 ? [...set][0] : null;
+  };
   const cycleAccount = new Map<string, string>();
   for (const c of cycles) {
-    const acc = accountOfCampaignRef(c.campanaId) ?? text(c.accountId);
+    const acc = accountOfCampaignRef(c.campanaId) ?? text(c.accountId) ?? accountOfLot(text(c.loteId));
     if (acc) cycleAccount.set(c._id, acc);
   }
   const accountOf = (doc: CouchDoc): string | null => {
-    if (doc._id.startsWith('planactividad:')) return cycleAccount.get(str(doc.cicloId)) ?? accountOfCampaignRef(doc.campanaId);
-    return accountRef(doc) ?? accountOfCampaignRef(campaignRef(doc));
+    if (doc._id.startsWith('planactividad:')) return cycleAccount.get(str(doc.cicloId)) ?? accountOfCampaignRef(doc.campanaId) ?? accountOfLot(text(doc.loteId));
+    return accountRef(doc) ?? accountOfCampaignRef(campaignRef(doc)) ?? accountOfLot(lotRef(doc));
   };
   const unattributed = [...cycles, ...plans, ...labors].filter((d) => !(d._id.startsWith('ciclo:') ? cycleAccount.get(d._id) : accountOf(d)));
   if (unattributed.length) {
@@ -274,7 +287,7 @@ async function main() {
         const sowing = type === ActivityType.SOWING ? sowingDetail(doc) : null;
         if (sowing) await tx.activitySowingDetail.create({ data: { activityId: id, ...sowing } });
         if (type === ActivityType.HARVEST) cycle.hasHarvest = true;
-        return h.hectares;
+        return { hectares: h.hectares, existed: Boolean(prev) };
       };
 
       /** Cycle of a labor: the given one, else the API rule; a second harvest gets its own cycle. */
@@ -365,7 +378,7 @@ async function main() {
         const cycle = await placeIn(planCycle, key, date, type, label);
         const status = decision.status;
         const id = stableId('activity', accountId, doc._id);
-        const hectares = await writeActivity(id, cycle, type, status, fromPlan || status === ActivityStatus.PLANNED, date, doc, {
+        const { hectares, existed } = await writeActivity(id, cycle, type, status, fromPlan || status === ActivityStatus.PLANNED, date, doc, {
           supplies: d.dosis,
           services: d.servicios,
           vehicles: d.vehiculos,
@@ -411,7 +424,7 @@ async function main() {
               vehicles: { create: veh },
             },
           });
-          report.created('ejecuciones');
+          report.saved('ejecuciones', existed);
         }
       }
       if (otherModule) report.warn(`${otherModule} recorridas / análisis de suelo (tipo nota / analisis_suelo) no se importan acá: falta su importador`);
