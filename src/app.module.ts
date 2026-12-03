@@ -49,6 +49,8 @@ import { TypeDeviceModule } from './type-device/type-device.module';
 import { UsersModule } from './users/users.module';
 import { HealthModule } from './health/health.module';
 import { ZipCodeModule } from './zip-code/zip-code.module';
+import { LicenceSeatModule } from './licence-seat/licence-seat.module';
+import { CooperativeCategoryModule } from './cooperative-category/cooperative-category.module';
 
 @Module({
   imports: [
@@ -104,6 +106,8 @@ import { ZipCodeModule } from './zip-code/zip-code.module';
     UsersModule,
     HealthModule,
     ZipCodeModule,
+    LicenceSeatModule,
+    CooperativeCategoryModule,
   ],
   providers: [
     // Rate limiting runs first, before authentication, so floods on public

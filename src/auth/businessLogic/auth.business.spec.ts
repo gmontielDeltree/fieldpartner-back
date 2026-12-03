@@ -217,6 +217,22 @@ describe('AuthBusiness (KAN-66)', () => {
         'ACCOUNT_CHANNEL_NOT_ALLOWED',
       );
     });
+
+    it('licence_front: lets the ADMIN of a Cat B/C account in, activating it without touching seats', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', account: { category: 'C' } }));
+      const response = await business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront);
+      expect(response.user.accountId).toBe('acc-1');
+      expect(repo.lockLicence).not.toHaveBeenCalled();
+      expect(repo.recordLogin).toHaveBeenCalledWith('usr-1', { activate: true });
+    });
+
+    it('licence_front: rejects a USER of a Cat B/C account (the licensees administrators)', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ role: 'USER', account: { category: 'B' } }));
+      expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront))).code).toBe(
+        'ACCOUNT_CHANNEL_NOT_ALLOWED',
+      );
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+    });
   });
 
   describe('single session per request', () => {
