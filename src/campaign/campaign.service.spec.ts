@@ -31,6 +31,8 @@ describe('CampaignService (account scoping)', () => {
       },
     };
     prisma.activity = { count: jest.fn().mockResolvedValue(0) };
+    prisma.cropCycle = { findMany: jest.fn().mockResolvedValue([]) };
+    prisma.contractSaleCereal = { findMany: jest.fn().mockResolvedValue([]) };
     prisma.$queryRaw = jest.fn();
     prisma.$transaction = jest.fn((fn: (tx: unknown) => unknown) => fn(prisma));
     const repository = new CampaignRepository(prisma);
@@ -129,6 +131,40 @@ describe('CampaignService (account scoping)', () => {
     await service.create({ name: '23/24', lotLayoutId: 'ly1', state: 'CLOSED' }, admin);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma.lotLayout.updateMany).toHaveBeenCalledWith({ where: { id: 'ly1', lockedAt: null }, data: { lockedAt: expect.any(Date) } });
+  });
+
+  it.each(['ACTIVE', 'INACTIVE'])('a CLOSED campaign is not reopened (CLOSED → %s is 409 CAMPAIGN_CLOSED)', async (state) => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '24/25', state: 'CLOSED', lotLayoutId: 'ly1', zafras: [] });
+    const error = await service.update('c1', { state: state as any }, admin).catch((e) => e);
+    expect(error.getStatus()).toBe(409);
+    expect(error.getResponse().code).toBe('CAMPAIGN_CLOSED');
+    expect(prisma.campaign.update).not.toHaveBeenCalled();
+  });
+
+  it('removing a zafra used by cycles or sale contracts is 409 CAMPAIGN_ZAFRA_IN_USE with what uses it', async () => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '25/26', state: 'ACTIVE', lotLayoutId: 'ly1', zafras: ['gruesa', 'fina'] });
+    prisma.cropCycle.findMany.mockResolvedValue([{ id: 'cy-1', zafra: 'fina', lotId: 'l1' }]);
+    prisma.contractSaleCereal.findMany.mockResolvedValue([{ id: 'csc-1', zafra: 'fina', contractNumber: 4 }]);
+    const error = await service.update('c1', { zafras: ['gruesa'] }, admin).catch((e) => e);
+    expect(error.getStatus()).toBe(409);
+    expect(error.getResponse()).toEqual(
+      expect.objectContaining({
+        code: 'CAMPAIGN_ZAFRA_IN_USE',
+        details: { zafras: ['fina'], cropCycles: [{ id: 'cy-1', zafra: 'fina', lotId: 'l1' }], saleContracts: [{ id: 'csc-1', zafra: 'fina', contractNumber: 4 }] },
+      }),
+    );
+    expect(prisma.cropCycle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { campaignId: 'c1', zafra: { in: ['fina'] } } }));
+    expect(prisma.campaign.update).not.toHaveBeenCalled();
+  });
+
+  it('removing an unused zafra, adding one or sending the same list (repeat) is allowed', async () => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '25/26', state: 'ACTIVE', lotLayoutId: 'ly1', zafras: ['gruesa', 'fina'] });
+    prisma.campaign.update.mockResolvedValue({ id: 'c1', state: 'ACTIVE', lotLayoutId: 'ly1' });
+    await service.update('c1', { zafras: ['gruesa'] }, admin);
+    await service.update('c1', { zafras: ['gruesa', 'fina', 'segunda'] }, admin);
+    await service.update('c1', { zafras: ['gruesa', 'fina'] }, admin);
+    expect(prisma.campaign.update).toHaveBeenCalledTimes(3);
+    expect(prisma.cropCycle.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('an open campaign does not lock its layout', async () => {

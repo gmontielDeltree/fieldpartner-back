@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { ActivityStatus, ActivityType, InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalOrderType, WithdrawalState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { NumeratorRepository } from '../../numerator/numerator.repository';
@@ -167,10 +168,19 @@ export class ActivityBusiness {
    * Without stock and without negative stock in the deposit, 409 INSUFFICIENT_STOCK and nothing is
    * written. Lock order: labor → cycle → order → stock.
    */
-  async execute(id: string, accountId: string | undefined, userId: string | null, dto: ExecuteActivityDto): Promise<ActivityRow> {
+  async execute(
+    id: string,
+    accountId: string | undefined,
+    userId: string | null,
+    dto: ExecuteActivityDto,
+    idem?: IdempotencyRequest,
+  ): Promise<ActivityRow> {
     return this.prisma.$transaction(async (tx) => {
       const locked = await this.activities.lock(id, accountId, tx);
       if (!locked) throw new NotFoundException(`Activity ${id} not found`);
+      // The key is claimed after the lock (its account is the labor's) and before the state check:
+      // a repeat with the same key gets the first answer instead of 409 ACTIVITY_EXECUTED.
+      return runIdempotent(tx, locked.accountId, idem, async () => {
       assertExecutable(locked);
       await this.openCycle(locked.cycleId, undefined, tx);
       const activity = (await this.activities.findOne(id, undefined, tx)) as ActivityRow;
@@ -288,6 +298,7 @@ export class ActivityBusiness {
         });
       }
       return this.activities.update(id, { status: ActivityStatus.EXECUTED }, tx);
+      });
     });
   }
 

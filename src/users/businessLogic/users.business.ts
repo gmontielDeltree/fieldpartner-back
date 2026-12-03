@@ -164,6 +164,16 @@ export class UsersBusiness {
       throw new ForbiddenException('No podés desactivar a un administrador general');
     }
 
+    // SUSPENDED and CANCELLED are reserved states that nobody writes today; deactivating them would
+    // leave them INACTIVE and then reactivable (decided 03-12-2026: 409, like the reactivation).
+    if (target.state === UserState.SUSPENDED || target.state === UserState.CANCELLED) {
+      throw new BusinessException(
+        BusinessErrorCode.INVALID_USER_STATE,
+        'Solo se puede desactivar un usuario activo o pendiente',
+        HttpStatus.CONFLICT,
+        { state: target.state },
+      );
+    }
     const wasInactive = target.state === UserState.INACTIVE;
     // Cognito first: it is what stops new logins and renewals. Idempotent.
     await this.cognito.adminDisableUser(target.email);

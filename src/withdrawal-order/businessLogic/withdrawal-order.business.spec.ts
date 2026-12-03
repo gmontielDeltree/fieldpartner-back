@@ -1,4 +1,5 @@
 import { InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalState } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { WithdrawalOrderBusiness, WITHDRAWAL_SOURCE } from './withdrawal-order.business';
 
 const D = (n: number) => new Prisma.Decimal(n);
@@ -39,6 +40,19 @@ const orderRow = (items: { id: string; original: number; withdrawn?: number; inp
   })),
   ...over,
 });
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('WithdrawalOrderBusiness', () => {
   let orders: Record<string, jest.Mock>;
@@ -234,6 +248,36 @@ describe('WithdrawalOrderBusiness', () => {
       );
       expect(orders.setWithdrawn).not.toHaveBeenCalled();
       expect(orders.insertWithdrawals).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Idempotency-Key', () => {
+    afterEach(() => {
+      delete (tx as any).$queryRaw;
+      delete (tx as any).idempotencyKey;
+    });
+
+    it('create: first use takes the number and stores the order; a repeat returns it without a new number or reservation', async () => {
+      const body = dto([{ inputId: 'in-1', depositId: 'd1', originalAmount: 10 }]);
+      withIdempotency(tx);
+      await business.create('acc-1', body, { key: 'wo-k', endpoint: 'POST /withdrawal-orders', body });
+      expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+
+      withIdempotency(tx, { endpoint: 'POST /withdrawal-orders', body, response: { id: 'wo-1', orderNumber: 7 } });
+      const again: any = await business.create('acc-1', body, { key: 'wo-k', endpoint: 'POST /withdrawal-orders', body });
+      expect(again).toEqual({ id: 'wo-1', orderNumber: 7 });
+      expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+      expect(stock.reserveWithin).toHaveBeenCalledTimes(1);
+    });
+
+    it('confirm: a retried withdrawal (same key) does not take the stock out twice, even with stock still pending', async () => {
+      const body = { withdrawalDate: '2026-11-30T12:00:00.000Z', items: [{ itemId: 'i1', amount: 4 }] };
+      const endpoint = 'POST /withdrawal-orders/wo-1/withdrawals';
+      withIdempotency(tx, { endpoint, body, response: { id: 'wo-1', state: 'PARTIAL' } });
+      const again: any = await business.confirm('wo-1', 'acc-1', null, body, { key: 'c-1', endpoint, body });
+      expect(again.state).toBe('PARTIAL');
+      expect(stock.moveWithin).not.toHaveBeenCalled();
+      expect(orders.setWithdrawn).not.toHaveBeenCalled();
     });
   });
 

@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { NumeratorRepository } from '../../numerator/numerator.repository';
@@ -51,8 +52,8 @@ export class WithdrawalOrderBusiness {
     private readonly stocks: StockRepository,
   ) {}
 
-  create(accountId: string, dto: CreateWithdrawalOrderDto): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction((tx) => this.createWithin(tx, accountId, dto));
+  create(accountId: string, dto: CreateWithdrawalOrderDto, idem?: IdempotencyRequest): Promise<WithdrawalOrderRow> {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, () => this.createWithin(tx, accountId, dto)));
   }
 
   /** Same as `create`, inside the caller's transaction (a scheduled labor, KAN-76). */
@@ -106,8 +107,8 @@ export class WithdrawalOrderBusiness {
   }
 
   /** `orderId` already scoped to the caller's account by the service. */
-  confirm(orderId: string, accountId: string, userId: string | null, dto: ConfirmWithdrawalDto): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction(async (tx) => {
+  confirm(orderId: string, accountId: string, userId: string | null, dto: ConfirmWithdrawalDto, idem?: IdempotencyRequest): Promise<WithdrawalOrderRow> {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       await this.orders.lockOrder(orderId, tx);
       const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
       if (order.state === WithdrawalState.COMPLETED) {
@@ -172,7 +173,7 @@ export class WithdrawalOrderBusiness {
       );
       await this.orders.setState(order.id, stateOf(finalItems), tx);
       return (await this.orders.findOne(order.id, accountId, tx)) as WithdrawalOrderRow;
-    });
+    }));
   }
 
   /** Releases what each line still had reserved and deletes the order. */

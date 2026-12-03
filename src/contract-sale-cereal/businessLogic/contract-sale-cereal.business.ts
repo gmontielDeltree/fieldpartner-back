@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { NumeratorType, Prisma } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { NumeratorRepository } from '../../numerator/numerator.repository';
@@ -10,6 +11,7 @@ import { UpdateContractSaleCerealDto } from '../dto/update-contract-sale-cereal.
 import { ContractSaleCerealRow } from '../dto/contract-sale-cereal.dto';
 import {
   assertDeliveriesWithin,
+  activationChanges,
   commitChanges,
   contractAmounts,
   contractZafra,
@@ -73,7 +75,7 @@ export class ContractSaleCerealBusiness {
     private readonly stock: StockBusiness,
   ) {}
 
-  async create(accountId: string, dto: CreateContractSaleCerealDto): Promise<ContractSaleCerealRow> {
+  async create(accountId: string, dto: CreateContractSaleCerealDto, idem?: IdempotencyRequest): Promise<ContractSaleCerealRow> {
     const dates = dto.deliveryDates ?? [];
     if (dates.some((d) => d.id)) {
       throw new BusinessException(
@@ -84,7 +86,7 @@ export class ContractSaleCerealBusiness {
     }
     assertDeliveriesWithin(dto.kg, dates.map((d) => d.kg));
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       const campaign = await this.contracts.campaignOf(accountId, dto.campaignId, tx);
       if (!campaign) throw invalidReference('La campaña indicada');
       const zafra = contractZafra(campaign.zafras, dto.zafra);
@@ -110,13 +112,16 @@ export class ContractSaleCerealBusiness {
         },
         tx,
       );
-      await this.stock.commitCropWithin(
-        tx,
-        accountId,
-        commitChanges(null, { campaignId: campaign.id, zafra, cropId: dto.cropId, kg: dto.kg }),
-      );
+      // A contract born withdrawn (isActive false) commits nothing.
+      if (dto.isActive !== false) {
+        await this.stock.commitCropWithin(
+          tx,
+          accountId,
+          commitChanges(null, { campaignId: campaign.id, zafra, cropId: dto.cropId, kg: dto.kg }),
+        );
+      }
       return created;
-    });
+    }));
   }
 
   /** `accountId` undefined = any account (GENERAL_ADMIN); another account's contract is a 404. */
@@ -173,14 +178,14 @@ export class ContractSaleCerealBusiness {
         tx,
       );
 
-      await this.stock.commitCropWithin(
-        tx,
-        owner,
-        commitChanges(
-          { campaignId: before.campaignId, zafra: before.zafra, cropId: before.cropId, kg: before.kg },
-          { campaignId: updated.campaignId, zafra: updated.zafra, cropId: updated.cropId, kg: updated.kg },
-        ),
+      const activating = before.isActive !== updated.isActive;
+      const delivered = activating ? ((await this.contracts.deliveredKgOf([id], tx)).get(id) ?? 0) : 0;
+      const changes = activationChanges(
+        { campaignId: before.campaignId, zafra: before.zafra, cropId: before.cropId, kg: before.kg, isActive: before.isActive },
+        { campaignId: updated.campaignId, zafra: updated.zafra, cropId: updated.cropId, kg: updated.kg, isActive: updated.isActive },
+        delivered,
       );
+      if (changes.length) await this.stock.commitCropWithin(tx, owner, changes);
       return updated;
     });
   }

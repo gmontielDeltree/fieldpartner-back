@@ -21,3 +21,9 @@ body:json {
     "maxFields": 30
   }
 }
+
+docs {
+  El estado sigue la tabla: PENDING -> ACTIVE | CANCELLED; ACTIVE -> INACTIVE | SUSPENDED | CANCELLED;
+  INACTIVE -> ACTIVE | CANCELLED; SUSPENDED -> ACTIVE | CANCELLED; CANCELLED es terminal; el mismo estado no cambia nada.
+  Lo demas: 409 INVALID_ACCOUNT_STATE_TRANSITION con details { from, to, allowed }.
+}

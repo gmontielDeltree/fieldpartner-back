@@ -146,6 +146,16 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   GENERAL_ADMIN. `POST /users/:id/reactivate` rehabilita en Cognito y deja `PENDING`: el próximo
   login vuelve a ocupar un lugar con el control de cupo. Solo desde `INACTIVE` (`SUSPENDED` y
   `CANCELLED` → 409 `INVALID_USER_STATE`). Cognito va primero; si falla la base, se revierte.
+  `SUSPENDED` y `CANCELLED` son estados reservados que nadie escribe: `deactivate` sobre ellos también da 409
+  `INVALID_USER_STATE` (no se «lavan» a `INACTIVE`).
+- **Estado de la cuenta y licencia (decisión del 03-12-2026, `account/businessLogic/account-state.rules.ts`):**
+  `PATCH /accounts/:id` valida la transición de `status` (`PENDING` → `ACTIVE`|`CANCELLED`; `ACTIVE` →
+  `INACTIVE`|`SUSPENDED`|`CANCELLED`; `INACTIVE`/`SUSPENDED` → `ACTIVE`|`CANCELLED`; `CANCELLED` terminal; el mismo
+  estado no cambia nada; si no, 409 `INVALID_ACCOUNT_STATE_TRANSITION` con `{ from, to, allowed }`).
+  `PATCH /accounts/:id/licence` (GENERAL_ADMIN, backoffice): `endDate` posterior a hoy (400
+  `LICENCE_END_DATE_INVALID`), `activeUsersAllowed` no menor a los `ACTIVE` (409 `LICENCE_SEATS_IN_USE`, con la
+  licencia `FOR UPDATE` como en el login) y `status` `ACTIVE` ↔ `SUSPENDED` / `INACTIVE` (409
+  `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha.
 
 ### Licenciador (`licence_front`)
 
@@ -300,8 +310,10 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   de la campaña. `amountValue` (kg / 100 × cotización por quintal) y `valueUsdQuote` (kg × USD por kg) los calcula
   el back; la moneda, si no viene, es la de la cuenta. Sociedad, campaña, destino y terceros se validan contra la
   cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: la
-  respuesta trae `deliveredKg`, la suma de los renglones de certificado de sus cartas de porte. Arranca de cero, sin
-  importador.
+  respuesta trae `deliveredKg`, la suma de los renglones de certificado de sus cartas de porte, y `overDeliveredKg`
+  (lo entregado por encima de `kg`: no se bloquea, se informa). Dar de baja (`isActive: false`) libera lo comprometido
+  no entregado en la misma transacción y reactivarlo lo vuelve a comprometer; un contrato inactivo no compromete
+  (`activationChanges`). Arranca de cero, sin importador.
 - **Cartas de porte (KAN-73):** `/transport-documents` (`?documentNumber=`, `?contractId=`) y `PATCH /transport-documents/:id`;
   no hay DELETE. El número es único por cuenta (P2002 → 409). Sociedad,
   salida de campo, contrato de venta y vehículos son FK de la cuenta (`RESTRICT`: borrar un vehículo o una sociedad en uso
@@ -388,6 +400,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   Lote y campaña de la cuenta (`src/common/lot-record/`), campaña cerrada → 409 `CAMPAIGN_CLOSED` (también para editar o
   borrar uno de ella). Un lote con ciclos, recorridas o análisis se archiva, no se borra (`LotRepository.countReferences`).
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
+- **Idempotencia (`Idempotency-Key`, decisión del 03-12-2026):** `src/common/idempotency/`. Header opcional en
+  los POST con efecto en stock o con número (movimientos, transferencias, transformaciones, salidas de campo, alta y
+  retiro de órdenes de retiro, alta de órdenes de compra y de contratos de venta, ejecución de labores). El controller lo lee con
+  `@IdempotencyKey()`, el service arma `idempotencyOf(key, '<MÉTODO> <ruta con ids>', dto)` y el business envuelve
+  el cuerpo de su `$transaction` con `runIdempotent(tx, accountId, idem, …)`: reclama la clave con
+  `INSERT … ON CONFLICT DO NOTHING` en `idempotency_keys` (única por cuenta + clave) **en la misma transacción** que
+  el efecto y guarda la respuesta (Decimal y Date etiquetados). Repetido → respuesta guardada; otra ruta o body →
+  409 `IDEMPOTENCY_KEY_REUSED`; sin header, nada cambia. Un POST nuevo con efecto en stock debería sumarse. CORS lo
+  permite (`main.ts`).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
@@ -424,8 +445,10 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   compartían pasan a la copia y la escritura cae ahí (`LotLayoutBusiness.writableLayout`), con sus ciclos, gastos,
   recorridas y análisis movidos a los lotes copiados (`moveOpenCampaignRecords`; stock y salidas quedan en el original).
   Cerrar una campaña congela su layout (`CampaignBusiness.lockLayoutIfClosed`, en la misma transacción que el cierre)
-  y no se puede con labores `PLANNED` o `SCHEDULED` (409 `CAMPAIGN_HAS_PENDING_ACTIVITIES`). Estados y transiciones de
-  todo el back: `docs/estados-y-transiciones.md`.
+  y no se puede con labores `PLANNED` o `SCHEDULED` (409 `CAMPAIGN_HAS_PENDING_ACTIVITIES`). Una campaña cerrada no se
+  reabre (409 `CAMPAIGN_CLOSED`) y no se le saca una zafra que usen ciclos o contratos de venta (409
+  `CAMPAIGN_ZAFRA_IN_USE` con la lista). Estados y transiciones de todo el back, decisiones y contrato para los
+  frontends: `docs/estados-y-transiciones.md`.
 - **Toda campaña tiene layout** (`Campaign.lotLayoutId` NOT NULL). Al crearla, con
   `lotLayoutId` comparte ese layout ("continuar"); sin él se crea uno vacío con el nombre de la
   campaña, en la misma transacción ("independiente" o primera campaña). Al borrarla se borra
