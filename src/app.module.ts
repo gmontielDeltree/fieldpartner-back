@@ -47,6 +47,7 @@ import { FeatureModuleModule } from './feature-module/feature-module.module';
 import { MenuModuleModule } from './menu-module/menu-module.module';
 import { TypeDeviceModule } from './type-device/type-device.module';
 import { UsersModule } from './users/users.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -100,6 +101,7 @@ import { UsersModule } from './users/users.module';
     MenuModuleModule,
     TypeDeviceModule,
     UsersModule,
+    HealthModule,
   ],
   providers: [
     // Rate limiting runs first, before authentication, so floods on public
