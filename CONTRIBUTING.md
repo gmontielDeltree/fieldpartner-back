@@ -33,10 +33,33 @@ npm run start:dev             # http://localhost:4001
   marcada con (1)). Nunca en producción.
 - **Primer usuario.** El login es contra Cognito (el user pool es compartido), pero la cuenta y el
   usuario tienen que existir también en **tu** base, con el mismo `cognitoId`. No hay registro
-  público: las cuentas las crea un `GENERAL_ADMIN` desde el backoffice. En una base vacía
-  todavía no hay ninguno, así que pedile a alguien del equipo un dump de su base local
-  (`pg_dump -Fc`) y restauralo, o que te cargue tu cuenta y tu usuario. El final de `seed.sql`
-  promueve a `GENERAL_ADMIN` un email fijo: si necesitás serlo, corré ese `UPDATE` con el tuyo.
+  público: las cuentas las crea un `GENERAL_ADMIN` desde el backoffice, y en una base vacía no
+  hay ninguno. El primero se crea con:
+
+  ```bash
+  # dry run: muestra qué va a crear
+  npm run db:bootstrap-admin -- --email=vos@ejemplo.com --password='Temporal#2026'
+  # escribe
+  npm run db:bootstrap-admin -- --email=vos@ejemplo.com --password='Temporal#2026' --apply
+  ```
+
+  Crea una cuenta Cat A activa (licencia por 10 años, sociedad, contrato societario "1") y tu
+  usuario `GENERAL_ADMIN` con todos los menús. Si tu email ya existe en Cognito, usa ese usuario
+  y su contraseña (`--password` no hace falta); si no, lo crea con la contraseña temporal y el
+  primer login te pide una nueva. Con eso entrás al front y al backoffice, y desde el
+  backoffice creás las demás cuentas. Opciones: `--name`, `--account`, `--country` (AR),
+  `--tax-code`; solo corre contra una base local. El id de cuenta que imprime es el que va en
+  `prisma/test-data.sql`.
+- **Menús.** `menu_modules` no está en `seed.sql`: se importa de CouchDB con
+  `COUCHDB_URL=… npm run import:couch-menus -- --apply` (pedí la URL) o se copia de la base de
+  otra persona. Sin menús el front entra pero no muestra opciones. Si los cargás después del
+  bootstrap, dátelos con:
+
+  ```sql
+  INSERT INTO user_menu_permissions ("userId", "menuModuleId")
+  SELECT u.id, m.id FROM users u CROSS JOIN menu_modules m WHERE u.email = 'vos@ejemplo.com'
+  ON CONFLICT DO NOTHING;
+  ```
 - Para probar endpoints: la colección de [Bruno](https://www.usebruno.com/) está en `bruno/`
   (entorno `local`).
 
