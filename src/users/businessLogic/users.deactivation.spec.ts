@@ -106,6 +106,18 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
       expect(calls).toEqual(['cognito:disable', 'cognito:enable']);
     });
 
+    it('a PENDING user (never logged in) can be deactivated too: PENDING → INACTIVE', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ state: UserState.PENDING }));
+      expect((await business.executeDeactivate('usr-1', accountAdmin)).state).toBe('INACTIVE');
+      expect(calls).toEqual(['cognito:disable', 'db:INACTIVE', 'cognito:signOut']);
+    });
+
+    it('idempotent: deactivating an INACTIVE user again answers INACTIVE without error', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ state: UserState.INACTIVE }));
+      expect((await business.executeDeactivate('usr-1', accountAdmin)).state).toBe('INACTIVE');
+      expect(cognito.adminEnableUser).not.toHaveBeenCalled();
+    });
+
     it('an already INACTIVE user is not re-enabled if the DB fails', async () => {
       prisma.user.findUnique.mockResolvedValue(target({ state: UserState.INACTIVE }));
       prisma.user.update.mockRejectedValueOnce(new Error('db down'));

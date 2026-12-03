@@ -157,6 +157,16 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
       ]);
     });
 
+    it('isActive false (the contract is withdrawn, there is no DELETE): today the committed kg stay (open question)', async () => {
+      await business.update('csc-1', 'acc-1', { isActive: false } as any);
+      expect(contracts.update.mock.calls[0][1].isActive).toBe(false);
+      // Out with the old and in with the same: no net change in crop_balances.
+      expect(committed(stock.commitCropWithin)).toEqual([
+        ['c1', '', 'soja', -1000],
+        ['c1', '', 'soja', 1000],
+      ]);
+    });
+
     it('another campaign and zafra: the kg move from one balance to the other', async () => {
       await business.update('csc-1', 'acc-1', { campaignId: 'c2', zafra: '2026' } as any);
       expect(committed(stock.commitCropWithin)).toEqual([

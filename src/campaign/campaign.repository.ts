@@ -38,8 +38,8 @@ export class CampaignRepository {
     });
   }
 
-  update(id: string, dto: UpdateCampaignDto): Promise<CampaignDto> {
-    return this.prisma.campaign.update({
+  update(id: string, dto: UpdateCampaignDto, db: Prisma.TransactionClient = this.prisma): Promise<CampaignDto> {
+    return db.campaign.update({
       where: { id },
       data: { ...dto, startDate: toDate(dto.startDate), endDate: toDate(dto.endDate) },
       select: CAMPAIGN_SELECT,

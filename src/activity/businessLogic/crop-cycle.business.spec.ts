@@ -152,6 +152,15 @@ describe('CropCycleBusiness (KAN-76)', () => {
     expect(cycles.update.mock.calls[1][1]).toMatchObject({ isValued: false, historicalYield: null, supplyPrices: { deleteMany: {} } });
   });
 
+  it('valuation of a closed campaign is read-only (409) both ways; another account is 404', async () => {
+    cycles.campaignOf.mockImplementation(async (_acc, id: string) => campaign(id, { state: CampaignState.CLOSED }));
+    expect(await codeOf(business.setValuation('cy-1', 'acc-1', { historicalYield: 1 } as any))).toBe('CAMPAIGN_CLOSED');
+    expect(await codeOf(business.clearValuation('cy-1', 'acc-1'))).toBe('CAMPAIGN_CLOSED');
+    expect(cycles.update).not.toHaveBeenCalled();
+    cycles.lock.mockResolvedValue(null);
+    await expect(business.clearValuation('cy-1', 'acc-2')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('copy campaign: destination without plan, zafras by position, labors as PLANNED, lots outside the layout skipped', async () => {
     cycles.campaignOf.mockImplementation(async (_acc, id: string) => campaign(id, id === 'c2' ? { zafras: ['2027'] } : {}));
     const result = await business.copyCampaign('acc-1', { fromCampaignId: 'c1', toCampaignId: 'c2' });

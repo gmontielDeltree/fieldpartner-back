@@ -81,6 +81,8 @@ export enum BusinessErrorCode {
   // ── Campaign expenses (KAN-73) ────────────────────────────────────────────
   /** The campaign is CLOSED: its expenses can no longer be created, edited or deleted. */
   CAMPAIGN_CLOSED            = 'CAMPAIGN_CLOSED',
+  /** The campaign still has PLANNED or SCHEDULED labors: it cannot be closed (front rule, KAN-76). */
+  CAMPAIGN_HAS_PENDING_ACTIVITIES = 'CAMPAIGN_HAS_PENDING_ACTIVITIES',
 
   // ── Activities and crop cycles (KAN-76) ───────────────────────────────────
   /** The cycle's dates overlap another cycle of the same lot in the campaign. */
