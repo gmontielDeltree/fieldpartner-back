@@ -375,7 +375,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - **Idempotencia (`Idempotency-Key`, decisión del 03-12-2026):** `src/common/idempotency/`. Header opcional en
   los POST con efecto en stock o con número (movimientos, transferencias, transformaciones, salidas de campo, alta y
-  retiro de órdenes de retiro, alta de órdenes de compra, ejecución de labores). El controller lo lee con
+  retiro de órdenes de retiro, alta de órdenes de compra y de contratos de venta, ejecución de labores). El controller lo lee con
   `@IdempotencyKey()`, el service arma `idempotencyOf(key, '<MÉTODO> <ruta con ids>', dto)` y el business envuelve
   el cuerpo de su `$transaction` con `runIdempotent(tx, accountId, idem, …)`: reclama la clave con
   `INSERT … ON CONFLICT DO NOTHING` en `idempotency_keys` (única por cuenta + clave) **en la misma transacción** que

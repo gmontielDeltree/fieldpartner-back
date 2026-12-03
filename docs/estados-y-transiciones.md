@@ -258,8 +258,8 @@ otra vez. Sin la clave, un reintento crea otra salida, como antes.
 
 Hallazgos: **[decidido]** dar de baja libera lo no entregado. Entregar más kilos que los contratados **no se bloquea**
 (en granos hay tolerancias): la respuesta trae `overDeliveredKg` (entregado − kg, ≥ 0) para que el front lo muestre;
-si hay que bloquearlo es la pregunta 6. El alta repetida crea otro contrato (no lleva `Idempotency-Key`: no estaba en
-la lista de endpoints decididos).
+si hay que bloquearlo es la pregunta 6. Con `Idempotency-Key` el alta repetida devuelve el mismo contrato y
+compromete una sola vez **[decidido]**; sin la clave, repetirla crea otro contrato, como antes.
 
 ## 13. Carta de porte (`transport_documents.status`: `TransportDocumentStatus`)
 
@@ -350,7 +350,7 @@ dice por qué y cómo volver atrás si no está de acuerdo; todas tienen tests (
    congelado y la historia editable; sacar una zafra dejaba ciclos y contratos apuntando a una zafra que la campaña
    no tiene. *Revertir:* el primer `if` y `assertZafrasUnused` en `CampaignBusiness.update`.
 5. **Idempotencia por `Idempotency-Key`** en los POST con efecto en stock o con número (lista en el contrato de
-   abajo). Tabla `idempotency_keys` (única por cuenta + clave) escrita en la misma transacción que el efecto: dos
+   abajo; el alta de contratos de venta se sumó después, por la ex pregunta 9). Tabla `idempotency_keys` (única por cuenta + clave) escrita en la misma transacción que el efecto: dos
    pedidos simultáneos con la misma clave dejan un solo efecto y la misma respuesta (probado contra la base local).
    Sin header nada cambia. `POST /activities/:id/execute` ya era idempotente en el efecto (409 al repetir); con la
    clave además devuelve la primera respuesta. `POST /certificate-deposits` ya era idempotente por diseño (COE único
@@ -381,8 +381,6 @@ Lo que sigue siendo decisión de negocio. Cada una dice qué pasa hoy.
    (hoy no hay salida de `DELIVERED`)?
 8. **Login con licencia suspendida:** hoy da el mismo código que vencida (`LICENCE_EXPIRED`, con otro mensaje). ¿Se
    separa en `LICENCE_SUSPENDED` para que el front muestre otra pantalla?
-9. **Alta de contratos de venta** con `Idempotency-Key`: no estaba en la lista decidida; repetir el alta crea otro
-   contrato y compromete otra vez. ¿Se agrega?
 
 ---
 
@@ -461,6 +459,7 @@ Endpoints nuevos o cambiados en esta rama. Los errores tienen la forma de siempr
   - `POST /withdrawal-orders`
   - `POST /withdrawal-orders/:id/withdrawals`
   - `POST /purchase-orders`
+  - `POST /contract-sale-cereals` (repetido: el mismo contrato, un solo número y lo comprometido una sola vez)
   - `POST /activities/:id/execute` (asistente y confirmación rápida `{ date, quick: true }`)
 - Valor: 1 a 100 caracteres `A-Z a-z 0-9 . _ : -` (sugerido: un UUID generado al abrir el formulario o al apretar el
   botón, y reusado en los reintentos de ese mismo envío). Un valor inválido da 400.

@@ -1,4 +1,5 @@
 import { CurrencyCode, NumeratorType, Prisma } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { NotFoundException } from '@nestjs/common';
 import { ContractSaleCerealBusiness } from './contract-sale-cereal.business';
 
@@ -19,6 +20,19 @@ const committed = (mock: jest.Mock) =>
     c.cropId,
     Number(c.deltaKg),
   ]);
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('ContractSaleCerealBusiness (KAN-73)', () => {
   let contracts: Record<string, jest.Mock>;
@@ -113,6 +127,41 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
     it('a contract born withdrawn (isActive false) commits nothing', async () => {
       await business.create('acc-1', dto({ isActive: false }));
       expect(stock.commitCropWithin).not.toHaveBeenCalled();
+    });
+
+    describe('Idempotency-Key', () => {
+      const endpoint = 'POST /contract-sale-cereals';
+      afterEach(() => {
+        delete (tx as any).$queryRaw;
+        delete (tx as any).idempotencyKey;
+      });
+
+      it('first use: claims the key in the create transaction, takes the number and commits once', async () => {
+        withIdempotency(tx);
+        await business.create('acc-1', dto(), { key: 'csc-k', endpoint, body: dto() });
+        expect((tx as any).$queryRaw).toHaveBeenCalledTimes(1);
+        expect((tx as any).idempotencyKey.update).toHaveBeenCalledTimes(1);
+        expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+        expect(stock.commitCropWithin).toHaveBeenCalledTimes(1);
+      });
+
+      it('repeat (same key and body): the first contract back, no new number and nothing committed again', async () => {
+        withIdempotency(tx, { endpoint, body: dto(), response: { id: 'csc-1', contractNumber: 7, kg: D(1000) } });
+        const again: any = await business.create('acc-1', dto(), { key: 'csc-k', endpoint, body: dto() });
+        expect(again.id).toBe('csc-1');
+        expect(again.kg.toNumber()).toBe(1000);
+        expect(numerators.takeNext).not.toHaveBeenCalled();
+        expect(contracts.create).not.toHaveBeenCalled();
+        expect(stock.commitCropWithin).not.toHaveBeenCalled();
+      });
+
+      it('the same key with another body is 409 IDEMPOTENCY_KEY_REUSED and nothing is written', async () => {
+        withIdempotency(tx, { endpoint, body: dto(), response: { id: 'csc-1' } });
+        const other = dto({ kg: 2000 });
+        expect(await codeOf(business.create('acc-1', other, { key: 'csc-k', endpoint, body: other }))).toBe('IDEMPOTENCY_KEY_REUSED');
+        expect(numerators.takeNext).not.toHaveBeenCalled();
+        expect(stock.commitCropWithin).not.toHaveBeenCalled();
+      });
     });
 
     it('a body currency wins over the account one', async () => {

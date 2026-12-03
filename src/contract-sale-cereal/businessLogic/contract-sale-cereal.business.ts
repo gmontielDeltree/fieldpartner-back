@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { NumeratorType, Prisma } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { NumeratorRepository } from '../../numerator/numerator.repository';
@@ -74,7 +75,7 @@ export class ContractSaleCerealBusiness {
     private readonly stock: StockBusiness,
   ) {}
 
-  async create(accountId: string, dto: CreateContractSaleCerealDto): Promise<ContractSaleCerealRow> {
+  async create(accountId: string, dto: CreateContractSaleCerealDto, idem?: IdempotencyRequest): Promise<ContractSaleCerealRow> {
     const dates = dto.deliveryDates ?? [];
     if (dates.some((d) => d.id)) {
       throw new BusinessException(
@@ -85,7 +86,7 @@ export class ContractSaleCerealBusiness {
     }
     assertDeliveriesWithin(dto.kg, dates.map((d) => d.kg));
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       const campaign = await this.contracts.campaignOf(accountId, dto.campaignId, tx);
       if (!campaign) throw invalidReference('La campaña indicada');
       const zafra = contractZafra(campaign.zafras, dto.zafra);
@@ -120,7 +121,7 @@ export class ContractSaleCerealBusiness {
         );
       }
       return created;
-    });
+    }));
   }
 
   /** `accountId` undefined = any account (GENERAL_ADMIN); another account's contract is a 404. */
