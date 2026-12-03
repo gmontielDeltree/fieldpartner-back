@@ -65,6 +65,7 @@ describe('ActivityBusiness (KAN-76)', () => {
     const data = repo.create.mock.calls[0][0];
     expect(data).toMatchObject({ accountId: 'acc-1', cycleId: 'cy-1', type: 'SOWING', comment: 'Siembra', date: new Date('2026-11-01T00:00:00.000Z') });
     expect(data.status).toBe('PLANNED');
+    expect(data.inPlan).toBe(true);
     expect(orders.createWithin).not.toHaveBeenCalled();
     expect(data.totalCost.toNumber()).toBe(1300);
     expect(data.supplies.create[0]).toMatchObject({ position: 0, inputId: 'in-1', depositId: 'dep-1' });
@@ -191,7 +192,7 @@ describe('ActivityBusiness — lot agenda: cycle by keys and reservation (KAN-76
     await business.create('acc-1', body({ cycle: key }));
     expect(cycles.findOrCreateWithin).toHaveBeenCalledWith(tx, 'acc-1', key, new Date('2026-11-01T00:00:00.000Z'));
     expect(repo.lockCycle).toHaveBeenCalledWith('cy-key', 'acc-1', tx);
-    expect(repo.create.mock.calls[0][0]).toMatchObject({ cycleId: 'cy-key', status: 'SCHEDULED' });
+    expect(repo.create.mock.calls[0][0]).toMatchObject({ cycleId: 'cy-key', status: 'SCHEDULED', inPlan: false });
     expect(await codeOf(business.create('acc-1', body({ cycleId: 'cy-1', cycle: key })))).toBe('VALIDATION_ERROR');
     expect(await codeOf(business.create('acc-1', body()))).toBe('VALIDATION_ERROR');
   });

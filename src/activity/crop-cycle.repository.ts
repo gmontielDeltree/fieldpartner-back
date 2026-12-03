@@ -44,7 +44,8 @@ export const CYCLE_TO_COPY_SELECT = {
   cropId: true,
   startDate: true,
   endDate: true,
-  activities: { select: ACTIVITY_SELECT },
+  /** Only the plan is copied (not the labors added in the lot agenda). */
+  activities: { where: { inPlan: true }, select: ACTIVITY_SELECT },
 } as const satisfies Prisma.CropCycleSelect;
 
 export type CycleToCopy = Prisma.CropCycleGetPayload<{ select: typeof CYCLE_TO_COPY_SELECT }>;

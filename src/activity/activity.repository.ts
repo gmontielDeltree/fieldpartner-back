@@ -35,6 +35,7 @@ export class ActivityRepository {
         accountId,
         ...(filter.cycleId && { cycleId: filter.cycleId }),
         ...(filter.status && { status: filter.status }),
+        ...(filter.inPlan && { inPlan: filter.inPlan === 'true' }),
         ...((filter.campaignId || filter.lotId || filter.fieldId) && {
           cycle: {
             ...(filter.campaignId && { campaignId: filter.campaignId }),

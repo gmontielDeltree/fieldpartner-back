@@ -158,7 +158,7 @@ describe('CropCycleBusiness (KAN-76)', () => {
     expect(cycles.lockCampaign).toHaveBeenCalledWith('c2', tx);
     expect(cycles.create.mock.calls[0][0]).toMatchObject({ campaignId: 'c2', zafra: '2027', lotId: 'l1', cropId: 'soja' });
     const copied = activities.create.mock.calls[0][0];
-    expect(copied).toMatchObject({ cycleId: 'new-l1', type: 'SOWING', hectares: 40 });
+    expect(copied).toMatchObject({ cycleId: 'new-l1', type: 'SOWING', hectares: 40, inPlan: true });
     expect(copied).not.toHaveProperty('status');
     expect(copied.supplies.create[0].totalQuantity.toNumber()).toBe(80);
     expect(copied.vehicles.create[0]).toEqual({ position: 0, vehicleId: 'veh-1', hours: null });

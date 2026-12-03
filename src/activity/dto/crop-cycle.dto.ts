@@ -22,7 +22,8 @@ export const CROP_CYCLE_SELECT = {
   updatedAt: true,
   supplyPrices: { select: { inputId: true, unitPrice: true }, orderBy: { inputId: 'asc' } },
   servicePrices: { select: { laborServiceId: true, unitPrice: true }, orderBy: { laborServiceId: 'asc' } },
-  activities: { select: { id: true }, orderBy: { date: 'asc' } },
+  /** The labors of the annual plan (those added in the lot agenda are not). */
+  activities: { where: { inPlan: true }, select: { id: true }, orderBy: { date: 'asc' } },
 } as const satisfies Prisma.CropCycleSelect;
 
 export type CropCycleRow = Prisma.CropCycleGetPayload<{ select: typeof CROP_CYCLE_SELECT }>;

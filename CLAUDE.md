@@ -319,7 +319,10 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   vía `WithdrawalOrderBusiness.createWithin` / `removeWithin`. La orden se conserva (con su número) mientras pida lo
   mismo (líneas, campaña, zafra, contratista); si cambia, se borra (libera) y se crea otra. Volver a `PLANNED` o borrar la
   labor libera la reserva. Con retiros hechos en la orden, cambiar sus insumos, desprogramar o borrar da 409
-  `ACTIVITY_ORDER_STARTED`. Orden de bloqueo: labor → ciclo → orden → stock.
+  `ACTIVITY_ORDER_STARTED`. Orden de bloqueo: labor → ciclo → orden → stock. `inPlan` marca las labores del plan anual
+  (nacieron `PLANNED` o se copiaron de un plan; `?inPlan=true|false`): el plan, sus copias y el lado planificado de Real vs
+  Planificado leen solo esas (`activityIds` del ciclo también). Borrar desde la agenda una labor del plan la vuelve a
+  `PLANNED` (lo decide el front) en vez de borrarla.
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
