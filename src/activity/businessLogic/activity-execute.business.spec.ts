@@ -161,6 +161,32 @@ describe('ActivityBusiness.execute (KAN-76 phase 3)', () => {
     expect(repo.createExecution).not.toHaveBeenCalled();
   });
 
+  it('executing twice (double click, retry, two tabs): the second sees EXECUTED under the lock and moves no stock', async () => {
+    repo.lock
+      .mockResolvedValueOnce({ id: 'a-1', accountId: 'acc-1', cycleId: 'cy-1', status: ActivityStatus.SCHEDULED, type: ActivityType.APPLICATION, withdrawalOrderId: 'wo-1' })
+      .mockResolvedValueOnce({ id: 'a-1', accountId: 'acc-1', cycleId: 'cy-1', status: ActivityStatus.EXECUTED, type: ActivityType.APPLICATION, withdrawalOrderId: 'wo-1' });
+    await business.execute('a-1', 'acc-1', 'u-1', { date: '2026-11-03', quick: true });
+    expect(await codeOf(business.execute('a-1', 'acc-1', 'u-1', { date: '2026-11-04', quick: true }))).toBe('ACTIVITY_EXECUTED');
+    expect(repo.createExecution).toHaveBeenCalledTimes(1);
+    expect(stock.moveWithin).toHaveBeenCalledTimes(1);
+    expect(orders.completeWithin).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failure after the order was completed (stock rejected) propagates: the transaction leaves the labor SCHEDULED', async () => {
+    stock.moveWithin.mockRejectedValueOnce(new Error('INSUFFICIENT_STOCK'));
+    await expect(business.execute('a-1', 'acc-1', 'u-1', { date: '2026-11-03', quick: true })).rejects.toThrow('INSUFFICIENT_STOCK');
+    expect(repo.update).not.toHaveBeenCalledWith('a-1', { status: ActivityStatus.EXECUTED }, tx);
+  });
+
+  it('a labor without withdrawal order (no supplies with deposit): executes without completing any order', async () => {
+    repo.lock.mockResolvedValueOnce({ id: 'a-1', accountId: 'acc-1', cycleId: 'cy-1', status: ActivityStatus.SCHEDULED, type: ActivityType.APPLICATION, withdrawalOrderId: null });
+    await business.execute('a-1', 'acc-1', null, { date: '2026-11-03', supplies: [] });
+    expect(orders.lockedOrder).not.toHaveBeenCalled();
+    expect(orders.completeWithin).not.toHaveBeenCalled();
+    expect(stock.moveWithin).not.toHaveBeenCalled();
+    expect(repo.update).toHaveBeenCalledWith('a-1', { status: ActivityStatus.EXECUTED }, tx);
+  });
+
   it('references of the body are validated against the account (harvest deposit included)', async () => {
     repo.vehiclesOf.mockResolvedValueOnce([]);
     expect(await codeOf(business.execute('a-1', 'acc-1', null, { date: '2026-11-03', vehicles: [{ vehicleId: 'v-other' }] }))).toBe('INVALID_REFERENCE');
