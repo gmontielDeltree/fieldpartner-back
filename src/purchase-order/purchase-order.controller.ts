@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { IdempotencyKey } from '../common/idempotency/idempotency';
 import { Request } from 'express';
 import { Caller, RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -21,8 +22,9 @@ export class PurchaseOrderController {
     @Body() dto: CreatePurchaseOrderDto,
     @Query() query: AccountScopeQueryDto,
     @Req() req: Request & { caller: Caller },
+    @IdempotencyKey() key?: string,
   ) {
-    return this.service.create(dto, req.caller, query.accountId);
+    return this.service.create(dto, req.caller, query.accountId, key);
   }
 
   @Get()

@@ -470,8 +470,27 @@ model Account {
   activityExecutions  ActivityExecution[]
   fieldNotes          FieldNote[]
   soilAnalyses        SoilAnalysis[]
+  idempotencyKeys     IdempotencyKey[]
 
   @@map("accounts")
+}
+
+/// `Idempotency-Key` header of a POST with stock effect or a number (decided 03-12-2026): one row per
+/// account + key, written in the same transaction as the effect. A repeat of the same endpoint and body
+/// gets `response` back without repeating the effect; another endpoint or body is 409
+/// IDEMPOTENCY_KEY_REUSED. `response` keeps Decimal and Date tagged (see common/idempotency).
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  key         String
+  endpoint    String
+  requestHash String
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  @@unique([accountId, key])
+  @@map("idempotency_keys")
 }
 
 model Licence {

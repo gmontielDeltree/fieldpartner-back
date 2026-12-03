@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { ActivityStatus, ActivityType, CampaignState, InOutDirection, Prisma, StockItemType, WithdrawalState } from '@prisma/client';
 import { ActivityBusiness, EXECUTION_SOURCE, HARVEST_SOURCE } from './activity.business';
 
@@ -27,6 +28,19 @@ const stored = (over: Record<string, unknown> = {}) => ({
   vehicles: [{ vehicleId: 'v-1', hours: null }],
   ...over,
 });
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('ActivityBusiness.execute (KAN-76 phase 3)', () => {
   let repo: Record<string, jest.Mock>;
@@ -170,6 +184,32 @@ describe('ActivityBusiness.execute (KAN-76 phase 3)', () => {
     expect(repo.createExecution).toHaveBeenCalledTimes(1);
     expect(stock.moveWithin).toHaveBeenCalledTimes(1);
     expect(orders.completeWithin).toHaveBeenCalledTimes(1);
+  });
+
+  it('Idempotency-Key: a retried execution (labor already EXECUTED) answers the first result instead of 409, and moves nothing', async () => {
+    const body = { date: '2026-11-03', quick: true };
+    const endpoint = 'POST /activities/a-1/execute';
+    repo.lock.mockResolvedValueOnce({ id: 'a-1', accountId: 'acc-1', cycleId: 'cy-1', status: ActivityStatus.EXECUTED, type: ActivityType.APPLICATION, withdrawalOrderId: 'wo-1' });
+    withIdempotency(tx, { endpoint, body, response: { id: 'a-1', status: 'EXECUTED', totalCost: D(800) } });
+    const result: any = await business.execute('a-1', undefined, 'u-1', body, { key: 'ex-1', endpoint, body });
+    expect(result.status).toBe('EXECUTED');
+    expect(result.totalCost.toNumber()).toBe(800);
+    // The key is claimed with the labor's account (a GENERAL_ADMIN passes no account), after the lock.
+    expect((tx as any).idempotencyKey.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { accountId_key: { accountId: 'acc-1', key: 'ex-1' } } }));
+    expect(repo.createExecution).not.toHaveBeenCalled();
+    expect(stock.moveWithin).not.toHaveBeenCalled();
+    delete (tx as any).$queryRaw;
+    delete (tx as any).idempotencyKey;
+  });
+
+  it('Idempotency-Key, first use: claims the key and executes as always', async () => {
+    const body = { date: '2026-11-03', quick: true };
+    withIdempotency(tx);
+    await business.execute('a-1', 'acc-1', 'u-1', body, { key: 'ex-2', endpoint: 'POST /activities/a-1/execute', body });
+    expect(repo.createExecution).toHaveBeenCalledTimes(1);
+    expect((tx as any).idempotencyKey.update).toHaveBeenCalledTimes(1);
+    delete (tx as any).$queryRaw;
+    delete (tx as any).idempotencyKey;
   });
 
   it('a failure after the order was completed (stock rejected) propagates: the transaction leaves the labor SCHEDULED', async () => {

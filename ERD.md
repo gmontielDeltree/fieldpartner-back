@@ -412,6 +412,16 @@ AUDIO AUDIO
     }
   
 
+  "idempotency_keys" {
+    String id "🗝️"
+    String key 
+    String endpoint 
+    String requestHash 
+    Json response "❓"
+    DateTime createdAt 
+    }
+  
+
   "licences" {
     String id "🗝️"
     String countryCode "❓"
@@ -1391,6 +1401,7 @@ AUDIO AUDIO
     "accounts" |o--|| "AccountCategory" : "enum:category"
     "accounts" |o--|| "CurrencyCode" : "enum:currency"
     "accounts" |o--|| "AccountStatus" : "enum:status"
+    "idempotency_keys" }o--|| "accounts" : "account"
     "licences" }o--|| "accounts" : "account"
     "licences" }o--|| "licence_types" : "licenceType"
     "licences" |o--|| "LicenceStatus" : "enum:status"

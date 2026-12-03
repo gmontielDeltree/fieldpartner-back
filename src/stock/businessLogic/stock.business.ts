@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { InOutDirection, Prisma, StockItemType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
@@ -83,7 +84,7 @@ export class StockBusiness {
   ) {}
 
   /** One inflow or outflow. */
-  move(accountId: string, userId: string | null, dto: CreateStockMovementDto): Promise<StockOperationDto> {
+  move(accountId: string, userId: string | null, dto: CreateStockMovementDto, idem?: IdempotencyRequest): Promise<StockOperationDto> {
     const change: PlannedChange = {
       key: stockKeyOf(dto),
       direction: dto.direction,
@@ -94,14 +95,14 @@ export class StockBusiness {
       fieldId: dto.fieldId,
       lotId: dto.lotId,
     };
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       await this.assertOrigin(accountId, dto.fieldId, dto.lotId, tx);
       return this.apply(accountId, userId, [change], dto.info, null, tx);
-    });
+    }));
   }
 
   /** Both legs of a transfer: out of `from`, into `to`. */
-  transfer(accountId: string, userId: string | null, dto: CreateStockTransferDto): Promise<StockOperationDto> {
+  transfer(accountId: string, userId: string | null, dto: CreateStockTransferDto, idem?: IdempotencyRequest): Promise<StockOperationDto> {
     assertDifferentLocation(dto.from, dto.to);
     const item: Omit<StockLineInput, 'depositId' | 'location'> = {
       itemType: dto.itemType,
@@ -118,11 +119,18 @@ export class StockBusiness {
       unitMeasurement: dto.unitMeasurement,
     });
     const changes = [leg(dto.from, InOutDirection.OUT), leg(dto.to, InOutDirection.IN)];
-    return this.prisma.$transaction((tx) => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx));
+    return this.prisma.$transaction((tx) =>
+      runIdempotent(tx, accountId, idem, () => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx)),
+    );
   }
 
   /** Consumes the origins and produces the destinations, all or nothing. */
-  transform(accountId: string, userId: string | null, dto: CreateStockTransformationDto): Promise<StockOperationDto> {
+  transform(
+    accountId: string,
+    userId: string | null,
+    dto: CreateStockTransformationDto,
+    idem?: IdempotencyRequest,
+  ): Promise<StockOperationDto> {
     const changes: PlannedChange[] = [
       ...dto.origins.map((line) => ({ line, direction: InOutDirection.OUT })),
       ...dto.destinations.map((line) => ({ line, direction: InOutDirection.IN })),
@@ -132,7 +140,9 @@ export class StockBusiness {
       amount: line.amount,
       unitMeasurement: line.unitMeasurement,
     }));
-    return this.prisma.$transaction((tx) => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx));
+    return this.prisma.$transaction((tx) =>
+      runIdempotent(tx, accountId, idem, () => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx)),
+    );
   }
 
   /** Reserves (or releases) stock for withdrawal orders and planned activities. No movement. */
