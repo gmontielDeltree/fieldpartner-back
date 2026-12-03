@@ -234,7 +234,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     que libera la reserva (`sourceType` `WITHDRAWAL_ORDER`, `sourceId` = id de la orden), retirado, historial
     y estado (`COMPLETED` solo con **todas** las líneas retiradas, `PARTIAL` en el medio). Sin stock y sin
     negativo en el depósito, 409 `INSUFFICIENT_STOCK` y no se retira **nada** (antes el front retiraba las
-    líneas que podía). `skipStock` solo actualiza la orden: la ejecución de la actividad ya movió el stock;
+    líneas que podía). `skipStock` no mueve stock (la ejecución de la actividad ya lo movió) pero libera la reserva de lo retirado;
   - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan).
   La fila de stock de una línea es la de `StockRepository.findMatchingSupplyStock` (la regla de
   `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
@@ -394,8 +394,11 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   deadlocks.
 - **Layout congelado** (`lockedAt`, o lo usa una campaña cerrada): no se edita en el lugar.
   Desde una campaña abierta (`?campaignId=`) se copia, todas las campañas abiertas que lo
-  compartían pasan a la copia y la escritura cae ahí (`LotLayoutBusiness.writableLayout`).
-  Cerrar una campaña congela su layout (`CampaignBusiness.lockLayoutIfClosed`).
+  compartían pasan a la copia y la escritura cae ahí (`LotLayoutBusiness.writableLayout`), con sus ciclos, gastos,
+  recorridas y análisis movidos a los lotes copiados (`moveOpenCampaignRecords`; stock y salidas quedan en el original).
+  Cerrar una campaña congela su layout (`CampaignBusiness.lockLayoutIfClosed`, en la misma transacción que el cierre)
+  y no se puede con labores `PLANNED` o `SCHEDULED` (409 `CAMPAIGN_HAS_PENDING_ACTIVITIES`). Estados y transiciones de
+  todo el back: `docs/estados-y-transiciones.md`.
 - **Toda campaña tiene layout** (`Campaign.lotLayoutId` NOT NULL). Al crearla, con
   `lotLayoutId` comparte ese layout ("continuar"); sin él se crea uno vacío con el nombre de la
   campaña, en la misma transacción ("independiente" o primera campaña). Al borrarla se borra
