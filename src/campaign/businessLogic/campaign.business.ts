@@ -42,16 +42,49 @@ export class CampaignBusiness {
    * with no way out (a closed campaign is read-only). Closing also locks its layout, in the same
    * transaction.
    */
-  update(current: { id: string; name: string; state: CampaignState }, dto: UpdateCampaignDto): Promise<CampaignDto> {
+  update(
+    current: { id: string; name: string; state: CampaignState; zafras: string[] },
+    dto: UpdateCampaignDto,
+  ): Promise<CampaignDto> {
+    // A closed campaign is history: it is not reopened (front rule, decided 03-12-2026).
+    if (current.state === CampaignState.CLOSED && dto.state !== undefined && dto.state !== CampaignState.CLOSED) {
+      throw new BusinessException(
+        BusinessErrorCode.CAMPAIGN_CLOSED,
+        `La campaña ${current.name} está cerrada y no se reabre`,
+        HttpStatus.CONFLICT,
+      );
+    }
     return this.prisma.$transaction(async (tx) => {
-      if (dto.state === CampaignState.CLOSED && current.state !== CampaignState.CLOSED) {
+      const closing = dto.state === CampaignState.CLOSED && current.state !== CampaignState.CLOSED;
+      const removedZafras = dto.zafras ? current.zafras.filter((z) => !dto.zafras?.includes(z)) : [];
+      if (closing || removedZafras.length) {
         await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${current.id} FOR UPDATE`;
-        await this.assertClosable(current, tx);
       }
+      if (closing) await this.assertClosable(current, tx);
+      if (removedZafras.length) await this.assertZafrasUnused(current.id, removedZafras, tx);
       const updated = await this.campaignRepository.update(current.id, dto, tx);
       await this.lockLayoutIfClosed(updated, tx);
       return updated;
     });
+  }
+
+  /**
+   * A zafra taken out of the campaign must not be used by its crop cycles or sale contracts (409
+   * CAMPAIGN_ZAFRA_IN_USE with what uses it). Stock rows and field exits keep their zafra as history.
+   */
+  private async assertZafrasUnused(campaignId: string, zafras: string[], tx: Prisma.TransactionClient): Promise<void> {
+    const [cropCycles, saleContracts] = await Promise.all([
+      tx.cropCycle.findMany({ where: { campaignId, zafra: { in: zafras } }, select: { id: true, zafra: true, lotId: true } }),
+      tx.contractSaleCereal.findMany({ where: { campaignId, zafra: { in: zafras } }, select: { id: true, zafra: true, contractNumber: true } }),
+    ]);
+    if (cropCycles.length || saleContracts.length) {
+      throw new BusinessException(
+        BusinessErrorCode.CAMPAIGN_ZAFRA_IN_USE,
+        `No se puede sacar la zafra ${zafras.join(', ')}: la usan ${cropCycles.length} ciclos y ${saleContracts.length} contratos de venta`,
+        HttpStatus.CONFLICT,
+        { zafras, cropCycles, saleContracts },
+      );
+    }
   }
 
   /** 409 CAMPAIGN_HAS_PENDING_ACTIVITIES with how many labors are still planned / scheduled. */
