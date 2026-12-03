@@ -12,5 +12,6 @@ import { WithdrawalOrderBusiness } from './businessLogic/withdrawal-order.busine
   imports: [PrismaModule, NumeratorModule, StockModule],
   controllers: [WithdrawalOrderController],
   providers: [WithdrawalOrderService, WithdrawalOrderRepository, WithdrawalOrderBusiness],
+  exports: [WithdrawalOrderBusiness],
 })
 export class WithdrawalOrderModule {}

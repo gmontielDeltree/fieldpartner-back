@@ -93,6 +93,8 @@ export enum BusinessErrorCode {
   ACTIVITY_EXECUTED          = 'ACTIVITY_EXECUTED',
   /** The destination campaign already has a plan. */
   CAMPAIGN_HAS_PLAN          = 'CAMPAIGN_HAS_PLAN',
+  /** The labor's withdrawal order already has withdrawals: its supplies cannot change. */
+  ACTIVITY_ORDER_STARTED     = 'ACTIVITY_ORDER_STARTED',
 
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',

@@ -107,3 +107,82 @@ export const lotHectares = (lot: { declaredHectares: number | null; hectares: nu
 
 /** Scale factor between two lots (1 when the source has no area). */
 export const scaleOf = (sourceHa: number, targetHa: number) => (sourceHa > 0 ? targetHa / sourceHa : 1);
+
+// ── Reservation of a scheduled labor (one withdrawal order) ─────────────────
+
+/** A line of the labor's withdrawal order. */
+export interface OrderItem {
+  inputId: string;
+  depositId: string;
+  location: string;
+  nroLot: string;
+  originalAmount: number;
+}
+
+/** The order's header fields that follow the labor (a change re-creates the order). */
+export interface OrderHeader {
+  campaignId: string;
+  zafra: string | null;
+  contractorId: string | null;
+}
+
+const itemKey = (i: { inputId: string; depositId: string; location: string; nroLot: string }) =>
+  [i.inputId, i.depositId, i.location, i.nroLot].join('\u0000');
+
+/**
+ * What a SCHEDULED labor reserves: its supplies with a deposit and a quantity, one line per input +
+ * deposit + location + lot number (repeated ones add up). Supplies without a deposit reserve nothing.
+ */
+export function orderItemsOf(
+  supplies: { inputId: string; depositId: string | null; location: string | null; lotNumber: string | null; totalQuantity: Value }[],
+): OrderItem[] {
+  const sums = new Map<string, { item: Omit<OrderItem, 'originalAmount'>; amount: Decimal }>();
+  for (const s of supplies) {
+    const amount = D(s.totalQuantity);
+    if (!s.depositId || amount.lte(0)) continue;
+    const item = { inputId: s.inputId, depositId: s.depositId, location: s.location ?? '', nroLot: s.lotNumber ?? '' };
+    const key = itemKey(item);
+    sums.set(key, { item, amount: (sums.get(key)?.amount ?? new Prisma.Decimal(0)).plus(amount) });
+  }
+  return [...sums.values()].map(({ item, amount }) => ({ ...item, originalAmount: amount.toNumber() }));
+}
+
+/** The stored order already asks for exactly this (same header and lines): it stays, with its number. */
+export function sameOrder(
+  order: { campaignId: string | null; zafra: string | null; contractorId: string | null; items: { inputId: string; depositId: string; location: string; nroLot: string; originalAmount: Value }[] },
+  header: OrderHeader,
+  items: OrderItem[],
+): boolean {
+  if (order.campaignId !== header.campaignId || (order.zafra ?? '') !== (header.zafra ?? '') || order.contractorId !== header.contractorId) {
+    return false;
+  }
+  if (order.items.length !== items.length) return false;
+  const wanted = new Map(items.map((i) => [itemKey(i), D(i.originalAmount)]));
+  return order.items.every((i) => wanted.get(itemKey(i))?.equals(D(i.originalAmount)) ?? false);
+}
+
+/** An order with withdrawals already took stock out: the labor's supplies cannot change (nor it be unscheduled or deleted). */
+export function assertOrderUntouched(order: { orderNumber: number; items: { withdrawnAmount: Value }[] }): void {
+  if (order.items.some((i) => D(i.withdrawnAmount).gt(0))) {
+    throw conflict(
+      BusinessErrorCode.ACTIVITY_ORDER_STARTED,
+      `La orden de retiro N° ${order.orderNumber} de la labor ya tiene retiros: sus insumos no se pueden cambiar`,
+      { orderNumber: order.orderNumber },
+    );
+  }
+}
+
+/** The labor's name on its withdrawal order (the screens show the legacy Spanish names). */
+export const LABOR_LABEL: Record<ActivityType, string> = {
+  PREPARATION: 'preparado',
+  SOWING: 'siembra',
+  APPLICATION: 'aplicacion',
+  HARVEST: 'cosecha',
+  OTHER: 'otra',
+};
+
+/** The cycle that a labor of a given date takes among those with the same keys: the one whose dates hold it, else the oldest. */
+export function pickCycle<T extends { id: string; startDate: Date | null; endDate: Date | null }>(cycles: T[], date: Date | null): T | null {
+  const holds = (c: T) => !!date && (!c.startDate || c.startDate <= date) && (!c.endDate || date <= c.endDate);
+  return cycles.find(holds) ?? cycles[0] ?? null;
+}

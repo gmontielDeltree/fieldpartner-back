@@ -1,7 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
-import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsNumber, IsOptional, Min, ValidateNested } from 'class-validator';
 import { ActivityStatus, ActivityType } from '@prisma/client';
 import { AccountScopeQueryDto } from '../../common/dto/account-scope-query.dto';
 import { NUMBER, OptId, OptNumber, OptSignedNumber, OptText, ReqId } from './validators';
@@ -65,12 +65,39 @@ export class ActivityVehicleDto {
 }
 
 /**
- * A labor of a crop cycle. It is born PLANNED (annual planning); the lines that come replace the
- * stored ones whole and the totals are the back's.
+ * The cycle of a labor by its keys (the lot's agenda has no cycle at hand): the back takes the
+ * cycle of the lot in the campaign with that zafra and crop, or creates it (without dates).
+ */
+export class ActivityCycleKeyDto {
+  /** A campaign of the account (open). */
+  @ReqId() campaignId: string;
+  /** A lot of the campaign's lot layout. */
+  @ReqId() lotId: string;
+  /** One of the campaign's zafras; empty = none. */
+  @OptText(50) zafra?: string | null;
+  @OptId() cropId?: string | null;
+}
+
+/** States a body can ask for; EXECUTED comes only from the execution (phase 3). */
+export const WRITABLE_STATUSES = [ActivityStatus.PLANNED, ActivityStatus.SCHEDULED] as const;
+
+/**
+ * A labor of a crop cycle: `cycleId` or `cycle` (its keys), exactly one. It is born PLANNED
+ * (annual planning) or SCHEDULED (lot agenda: its supplies with a deposit are reserved with one
+ * withdrawal order). The lines that come replace the stored ones whole; the totals are the back's.
  */
 export class CreateActivityDto {
   /** A cycle of the account. */
-  @ReqId() cycleId: string;
+  @OptId() cycleId?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ActivityCycleKeyDto)
+  cycle?: ActivityCycleKeyDto;
+
+  @IsOptional()
+  @IsIn(WRITABLE_STATUSES)
+  status?: (typeof WRITABLE_STATUSES)[number];
 
   @IsEnum(ActivityType)
   type: ActivityType;
@@ -114,13 +141,17 @@ export class CreateActivityDto {
   @Lines(() => ActivityVehicleDto, 50) vehicles?: ActivityVehicleDto[];
 }
 
-/** Anything but the cycle; an EXECUTED labor is read-only (409). */
-export class UpdateActivityDto extends PartialType(OmitType(CreateActivityDto, ['cycleId'] as const)) {}
+/**
+ * Anything; another cycle (`cycleId` or `cycle`) moves the labor. PLANNED ⇄ SCHEDULED reserves or
+ * releases its supplies; an EXECUTED labor is read-only (409).
+ */
+export class UpdateActivityDto extends PartialType(CreateActivityDto) {}
 
 export class ActivityQueryDto extends AccountScopeQueryDto {
   @OptId() cycleId?: string;
   @OptId() campaignId?: string;
   @OptId() lotId?: string;
+  @OptId() fieldId?: string;
 
   @IsOptional()
   @IsEnum(ActivityStatus)

@@ -4,6 +4,7 @@ import { BusinessErrorCode, BusinessException } from '../../common/exceptions/bu
 import { PrismaService } from '../../prisma/prisma.service';
 import { CampaignInfo, CropCycleRepository, CycleToCopy, LotInfo } from '../crop-cycle.repository';
 import { ActivityRepository } from '../activity.repository';
+import { ActivityCycleKeyDto } from '../dto/activity-input.dto';
 import {
   CopyCampaignPlanDto,
   CreateCropCycleDto,
@@ -20,6 +21,7 @@ import {
   assertRange,
   cycleZafra,
   lotHectares,
+  pickCycle,
   scaleOf,
   zafraMap,
 } from './activity.rules';
@@ -229,6 +231,29 @@ export class CropCycleBusiness {
       }
       return { cycles: source.length * lots.length, activities };
     });
+  }
+
+  /**
+   * The cycle of a labor given by its keys (the lot's agenda, KAN-76 phase 2), inside the labor's
+   * transaction: among the cycles of the lot in the campaign with that zafra and crop, the one whose
+   * dates hold the labor's date (else the oldest); with none, a new one without dates (it never
+   * overlaps). The lot is locked only to create, re-reading first: two agendas saving at once on an
+   * empty lot end up in the same cycle.
+   */
+  async findOrCreateWithin(tx: Tx, accountId: string, key: ActivityCycleKeyDto, date: Date | null): Promise<string> {
+    const campaign = await this.openCampaign(accountId, key.campaignId, tx);
+    const zafra = cycleZafra(campaign.zafras, key.zafra);
+    if (!inLayout(await this.cycles.lotOf(key.lotId, tx), campaign)) throw this.lotNotInCampaign();
+    const cropId = ref(key.cropId);
+    await this.assertCrop(cropId, tx);
+    const keys = { campaignId: campaign.id, lotId: key.lotId, zafra, cropId };
+
+    const found = pickCycle(await this.cycles.cyclesByKey(accountId, keys, tx), date);
+    if (found) return found.id;
+    await this.cycles.lockLot(key.lotId, tx);
+    const raced = pickCycle(await this.cycles.cyclesByKey(accountId, keys, tx), date);
+    if (raced) return raced.id;
+    return (await this.cycles.create({ accountId, ...keys, startDate: null, endDate: null }, tx)).id;
   }
 
   // ── internals ─────────────────────────────────────────────────────────────

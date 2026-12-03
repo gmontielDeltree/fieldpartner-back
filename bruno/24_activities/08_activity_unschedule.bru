@@ -1,0 +1,26 @@
+meta {
+  name: Unschedule Activity (releases the reservation)
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/activities/{{activityId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  { "status": "PLANNED" }
+}
+
+docs {
+  PLANNED ⇄ SCHEDULED. Back to PLANNED deletes the labor's withdrawal order and releases what it
+  had reserved. If the order already has withdrawals: 409 ACTIVITY_ORDER_STARTED (also when the
+  supplies change or the labor is deleted). The order stays, with its number, while the labor asks
+  for the same supplies, deposit, campaign, zafra and contractor.
+}

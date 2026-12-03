@@ -298,7 +298,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   respuesta. Con la campaña `CLOSED` no se crea, edita (ni se mueve desde o hacia ella) ni borra: 409
   `CAMPAIGN_CLOSED`; la respuesta trae `isClosed`. Arranca de cero, sin importador.
 - **Ciclos y labores (KAN-76):** módulo `src/activity/` con `/crop-cycles` (`?campaignId=&lotId=&fieldId=`, `PUT|DELETE
-  /:id/valuation`, `POST /copy-campaign`, `POST /replicate-lot`) y `/activities` (`?cycleId=&campaignId=&lotId=&status=`).
+  /:id/valuation`, `POST /copy-campaign`, `POST /replicate-lot`) y `/activities` (`?cycleId=&campaignId=&lotId=&fieldId=&status=`).
   Antes era la base CouchDB `fields` (`ciclo:`, `planactividad:` + líneas, `actividad:`, `ejecucion:`). **Una sola fila
   por labor** desde el plan hasta la ejecución (decisión del usuario): estado `PLANNED` (planificación anual, sin reserva)
   → `SCHEDULED` (agenda del lote) → `EXECUTED` (solo lectura, 409 `ACTIVITY_EXECUTED`). El ciclo es campaña + zafra +
@@ -310,6 +310,16 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   valorización del plan va en columnas del ciclo + `crop_cycle_supply_prices` / `_service_prices`. Copiar el plan a
   otra campaña (sin plan, misma cantidad de zafras, por posición) o a otros lotes (escalado por hectáreas: declaradas o
   geométricas) crea labores `PLANNED` sin valorizar. Campaña cerrada: 409 `CAMPAIGN_CLOSED`. Arranca de cero.
+  **Agenda del lote (fase 2):** el alta lleva `cycleId` o `cycle` (campaña + lote + zafra + cultivo, uno de los dos: si no,
+  400); por claves el back toma el ciclo del lote con esas claves cuyas fechas contienen la labor (si no, el más viejo) o
+  crea uno sin fechas, releyendo con el lote bloqueado (`CropCycleBusiness.findOrCreateWithin`). Mandar otro ciclo en el
+  PATCH mueve la labor. `status` acepta `PLANNED` / `SCHEDULED` (`EXECUTED` solo por la ejecución). Una labor
+  `SCHEDULED` reserva sus insumos **con depósito** con **una** orden de retiro (`Activity.withdrawalOrderId` único, FK
+  `SET NULL`; `AUTOMATIC`, "Reserva de stock", una línea por insumo + depósito + ubicación + lote), en la misma transacción
+  vía `WithdrawalOrderBusiness.createWithin` / `removeWithin`. La orden se conserva (con su número) mientras pida lo
+  mismo (líneas, campaña, zafra, contratista); si cambia, se borra (libera) y se crea otra. Volver a `PLANNED` o borrar la
+  labor libera la reserva. Con retiros hechos en la orden, cambiar sus insumos, desprogramar o borrar da 409
+  `ACTIVITY_ORDER_STARTED`. Orden de bloqueo: labor → ciclo → orden → stock.
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).

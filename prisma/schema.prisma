@@ -1163,7 +1163,9 @@ model WithdrawalOrder {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  items WithdrawalOrderItem[]
+  items    WithdrawalOrderItem[]
+  /// The scheduled labor that reserves through this order (KAN-76).
+  activity Activity?
 
   @@unique([accountId, orderNumber])
   @@index([accountId, campaignId])
@@ -1862,35 +1864,38 @@ model CropCycleServicePrice {
 /// One row from the plan to the execution (no copies). At most one HARVEST per cycle. Totals are
 /// computed by the back from the lines.
 model Activity {
-  id                    String         @id @default(uuid())
+  id                    String           @id @default(uuid())
   accountId             String
-  account               Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  account               Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
   cycleId               String
-  cycle                 CropCycle      @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  cycle                 CropCycle        @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   type                  ActivityType
-  status                ActivityStatus @default(PLANNED)
-  date                  DateTime       @db.Date
-  hectares              Decimal?       @db.Decimal(18, 4)
+  status                ActivityStatus   @default(PLANNED)
+  date                  DateTime         @db.Date
+  hectares              Decimal?         @db.Decimal(18, 4)
   contractorId          String?
-  contractor            SocialEntity?  @relation("ActivityContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  contractor            SocialEntity?    @relation("ActivityContractor", fields: [contractorId], references: [id], onDelete: Restrict)
   engineerId            String?
-  engineer              SocialEntity?  @relation("ActivityEngineer", fields: [engineerId], references: [id], onDelete: Restrict)
+  engineer              SocialEntity?    @relation("ActivityEngineer", fields: [engineerId], references: [id], onDelete: Restrict)
   comment               String?
-  estimatedYield        Decimal?       @db.Decimal(18, 4)
-  estimatedYieldTotal   Decimal?       @db.Decimal(18, 4)
-  estimatedHarvestPrice Decimal?       @db.Decimal(18, 4)
+  estimatedYield        Decimal?         @db.Decimal(18, 4)
+  estimatedYieldTotal   Decimal?         @db.Decimal(18, 4)
+  estimatedHarvestPrice Decimal?         @db.Decimal(18, 4)
   fertilization         Boolean?
   phytosanitary         Boolean?
-  temperatureMin        Decimal?       @db.Decimal(18, 4)
-  temperatureMax        Decimal?       @db.Decimal(18, 4)
-  humidityMin           Decimal?       @db.Decimal(18, 4)
-  humidityMax           Decimal?       @db.Decimal(18, 4)
-  windMin               Decimal?       @db.Decimal(18, 4)
-  windMax               Decimal?       @db.Decimal(18, 4)
+  temperatureMin        Decimal?         @db.Decimal(18, 4)
+  temperatureMax        Decimal?         @db.Decimal(18, 4)
+  humidityMin           Decimal?         @db.Decimal(18, 4)
+  humidityMax           Decimal?         @db.Decimal(18, 4)
+  windMin               Decimal?         @db.Decimal(18, 4)
+  windMax               Decimal?         @db.Decimal(18, 4)
   /// Sum of the supplies and services.
-  totalCost             Decimal        @default(0) @db.Decimal(18, 4)
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  totalCost             Decimal          @default(0) @db.Decimal(18, 4)
+  /// SCHEDULED: the withdrawal order that reserves its supplies (one per labor, one line per supply).
+  withdrawalOrderId     String?          @unique
+  withdrawalOrder       WithdrawalOrder? @relation(fields: [withdrawalOrderId], references: [id], onDelete: SetNull)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   sowing   ActivitySowingDetail?
   supplies ActivitySupply[]
