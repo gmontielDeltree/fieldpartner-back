@@ -337,6 +337,18 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   depósito (400 `HARVEST_DATA_REQUIRED`). Sin stock y sin negativo, 409 `INSUFFICIENT_STOCK` y no queda nada. No se
   edita ni se deshace (un error se corrige con un ajuste de stock). La labor trae su `execution` en la respuesta.
   Orden de bloqueo: labor → ciclo → orden → stock.
+  **Recorridas y análisis de suelo (fase 4):** módulos `src/field-note/` (`/field-notes`, `?lotId=&fieldId=&campaignId=&from=&to=`) y
+  `src/soil-analysis/` (`/soil-analyses`, `?lotId=&fieldId=&campaignId=`); antes `actividad:` con `tipo` `nota` / `analisis_suelo`.
+  La recorrida (`field_notes`: lote, campaña opcional, fecha, nombre, próxima visita) tiene sus puntos de inspección en
+  `field_note_points` con la ubicación como **PostGIS Point** (`geometry(Point,4326)`, índice GIST): Prisma no la lee ni
+  la escribe, así que los puntos se insertan y sus coordenadas se leen con SQL a mano en el repository (ver § PostGIS);
+  detalles nombre/valor en `field_note_point_details` y fotos/audios en `field_note_point_files` (`PHOTO`/`AUDIO`). El
+  análisis (`soil_analyses`: laboratorio = tercero de la cuenta, referencia, responsable, matrícula, caracterizaciones,
+  profundidad) tiene sus variables en `soil_analysis_values` (código + `Decimal`, una vez cada una: 400
+  `VALIDATION_ERROR`) y sus archivos en `soil_analysis_files`. Los archivos van **por nombre**: el front los sube antes por
+  la API de imágenes (`/general/upload`). Puntos, variables y archivos que vienen en el PATCH reemplazan a los guardados.
+  Lote y campaña de la cuenta (`src/common/lot-record/`), campaña cerrada → 409 `CAMPAIGN_CLOSED` (también para editar o
+  borrar uno de ella). Un lote con ciclos, recorridas o análisis se archiva, no se borra (`LotRepository.countReferences`).
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).

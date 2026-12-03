@@ -468,6 +468,8 @@ model Account {
   cropCycles          CropCycle[]
   activities          Activity[]
   activityExecutions  ActivityExecution[]
+  fieldNotes          FieldNote[]
+  soilAnalyses        SoilAnalysis[]
 
   @@map("accounts")
 }
@@ -515,6 +517,8 @@ model User {
   withdrawals     WithdrawalOrderWithdrawal[]
   exitFields      ExitField[]
   executions      ActivityExecution[]
+  fieldNotes      FieldNote[]
+  soilAnalyses    SoilAnalysis[]
 
   @@map("users")
 }
@@ -823,6 +827,8 @@ model Lot {
   exitFields       ExitField[]
   campaignExpenses CampaignExpense[]
   cropCycles       CropCycle[]
+  fieldNotes       FieldNote[]
+  soilAnalyses     SoilAnalysis[]
 
   @@index([fieldId])
   @@index([layoutId])
@@ -856,6 +862,8 @@ model Campaign {
   campaignExpenses    CampaignExpense[]
   corporateContracts  CorporateContract[]
   cropCycles          CropCycle[]
+  fieldNotes          FieldNote[]
+  soilAnalyses        SoilAnalysis[]
 
   @@map("campaigns")
 }
@@ -982,6 +990,7 @@ model SocialEntity {
   executionsAsContractor  ActivityExecution[]  @relation("ExecutionContractor")
   executionsAsEngineer    ActivityExecution[]  @relation("ExecutionEngineer")
   executionServices       ExecutionService[]
+  soilAnalyses            SoilAnalysis[]
 
   @@unique([accountId, taxCode])
   @@unique([accountId, document])
@@ -2097,4 +2106,141 @@ model ExecutionVehicle {
 
   @@index([executionId])
   @@map("execution_vehicles")
+}
+
+/// Kind of file of an inspection point of a field tour.
+enum FieldNoteFileKind {
+  PHOTO
+  AUDIO
+}
+
+/// A field tour of a lot (KAN-76 phase 4; legacy `actividad:` with `tipo: 'nota'`): the visit and its
+/// inspection points. The points that come in a write replace the stored ones whole.
+model FieldNote {
+  id         String    @id @default(uuid())
+  accountId  String
+  account    Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  lotId      String
+  lot        Lot       @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  date       DateTime  @db.Date
+  name       String
+  nextVisit  DateTime? @db.Date
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  points FieldNotePoint[]
+
+  @@index([accountId, lotId])
+  @@index([campaignId])
+  @@map("field_notes")
+}
+
+/// An inspection point of a tour: where (PostGIS point, lng/lat 4326, written and read with raw SQL
+/// only, see PostGIS), what was seen, details name/value, photos and audios.
+model FieldNotePoint {
+  id       String                              @id @default(uuid())
+  noteId   String
+  note     FieldNote                           @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  position Int
+  name     String?
+  location Unsupported("geometry(Point,4326)")
+  notes    String?
+
+  details FieldNotePointDetail[]
+  files   FieldNotePointFile[]
+
+  @@index([noteId])
+  @@index([location], type: Gist)
+  @@map("field_note_points")
+}
+
+/// A detail of an inspection point (sample number, pest, disease, anomaly…) and its value.
+model FieldNotePointDetail {
+  id       String         @id @default(uuid())
+  pointId  String
+  point    FieldNotePoint @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  position Int
+  name     String
+  value    String?
+
+  @@index([pointId])
+  @@map("field_note_point_details")
+}
+
+/// A photo or an audio of an inspection point, by its file name (uploaded through the images API).
+model FieldNotePointFile {
+  id           String            @id @default(uuid())
+  pointId      String
+  point        FieldNotePoint    @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  position     Int
+  kind         FieldNoteFileKind
+  fileName     String
+  originalName String?
+
+  @@index([pointId])
+  @@map("field_note_point_files")
+}
+
+/// A soil analysis of a lot (KAN-76 phase 4; legacy `actividad:` with `tipo: 'analisis_suelo'`): the
+/// laboratory report, its soil characterization, the measured variables and the attached files.
+model SoilAnalysis {
+  id                 String        @id @default(uuid())
+  accountId          String
+  account            Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  lotId              String
+  lot                Lot           @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  campaignId         String?
+  campaign           Campaign?     @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  /// Sample date.
+  date               DateTime      @db.Date
+  /// The laboratory: a third party of the account.
+  laboratoryId       String?
+  laboratory         SocialEntity? @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  labReference       String?
+  technicalManager   String?
+  registrationNumber String?
+  characterization1  String?
+  characterization2  String?
+  /// Sampling depth (cm).
+  depth              Decimal?      @db.Decimal(18, 4)
+  userId             String?
+  user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  values SoilAnalysisValue[]
+  files  SoilAnalysisFile[]
+
+  @@index([accountId, lotId])
+  @@index([campaignId])
+  @@map("soil_analyses")
+}
+
+/// A measured variable of a soil analysis (`fosforo_bray`, `materia_organica`…) and its value.
+model SoilAnalysisValue {
+  id         String       @id @default(uuid())
+  analysisId String
+  analysis   SoilAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  variable   String
+  value      Decimal      @db.Decimal(18, 4)
+
+  @@unique([analysisId, variable])
+  @@map("soil_analysis_values")
+}
+
+/// A file of a soil analysis (the lab report), by its file name (uploaded through the images API).
+model SoilAnalysisFile {
+  id           String       @id @default(uuid())
+  analysisId   String
+  analysis     SoilAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  position     Int
+  fileName     String
+  originalName String?
+
+  @@index([analysisId])
+  @@map("soil_analysis_files")
 }

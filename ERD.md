@@ -201,6 +201,13 @@ EXECUTED EXECUTED
 DIVIDE DIVIDE
         }
     
+
+
+        FieldNoteFileKind {
+            PHOTO PHOTO
+AUDIO AUDIO
+        }
+    
   "countries" {
     String id "🗝️"
     String code 
@@ -1303,6 +1310,70 @@ DIVIDE DIVIDE
     Decimal hours "❓"
     }
   
+
+  "field_notes" {
+    String id "🗝️"
+    DateTime date 
+    String name 
+    DateTime nextVisit "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "field_note_points" {
+    String id "🗝️"
+    Int position 
+    String name "❓"
+    String notes "❓"
+    }
+  
+
+  "field_note_point_details" {
+    String id "🗝️"
+    Int position 
+    String name 
+    String value "❓"
+    }
+  
+
+  "field_note_point_files" {
+    String id "🗝️"
+    Int position 
+    FieldNoteFileKind kind 
+    String fileName 
+    String originalName "❓"
+    }
+  
+
+  "soil_analyses" {
+    String id "🗝️"
+    DateTime date 
+    String labReference "❓"
+    String technicalManager "❓"
+    String registrationNumber "❓"
+    String characterization1 "❓"
+    String characterization2 "❓"
+    Decimal depth "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "soil_analysis_values" {
+    String id "🗝️"
+    String variable 
+    Decimal value 
+    }
+  
+
+  "soil_analysis_files" {
+    String id "🗝️"
+    Int position 
+    String fileName 
+    String originalName "❓"
+    }
+  
     "crops" |o--|| "CropType" : "enum:cropType"
     "crops" |o--}o "Labor" : "enum:labors"
     "movement_types" |o--|| "StockSumType" : "enum:stockSum"
@@ -1487,4 +1558,19 @@ DIVIDE DIVIDE
     "execution_services" }o--|o "social_entities" : "contractor"
     "execution_vehicles" }o--|| "activity_executions" : "execution"
     "execution_vehicles" }o--|| "vehicles" : "vehicle"
+    "field_notes" }o--|| "accounts" : "account"
+    "field_notes" }o--|| "lots" : "lot"
+    "field_notes" }o--|o "campaigns" : "campaign"
+    "field_notes" }o--|o "users" : "user"
+    "field_note_points" }o--|| "field_notes" : "note"
+    "field_note_point_details" }o--|| "field_note_points" : "point"
+    "field_note_point_files" }o--|| "field_note_points" : "point"
+    "field_note_point_files" |o--|| "FieldNoteFileKind" : "enum:kind"
+    "soil_analyses" }o--|| "accounts" : "account"
+    "soil_analyses" }o--|| "lots" : "lot"
+    "soil_analyses" }o--|o "campaigns" : "campaign"
+    "soil_analyses" }o--|o "social_entities" : "laboratory"
+    "soil_analyses" }o--|o "users" : "user"
+    "soil_analysis_values" }o--|| "soil_analyses" : "analysis"
+    "soil_analysis_files" }o--|| "soil_analyses" : "analysis"
 ```

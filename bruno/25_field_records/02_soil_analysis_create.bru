@@ -1,0 +1,41 @@
+meta {
+  name: Create Soil Analysis
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/soil-analyses
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "lotId": "{{lotId}}",
+    "campaignId": "{{campaignId}}",
+    "date": "2026-11-20",
+    "laboratoryId": "{{socialEntityId}}",
+    "labReference": "R-12",
+    "technicalManager": "Ing. Pérez",
+    "registrationNumber": "M-1",
+    "characterization1": "Argiudol típico",
+    "depth": 20,
+    "values": [
+      { "variable": "fosforo_bray", "value": 12.5 },
+      { "variable": "materia_organica", "value": 3.125 }
+    ],
+    "files": [{ "fileName": "0b0b8f2e-6f0c-4c1b-9a37-2a6a0f3b5c11.pdf", "originalName": "Informe.pdf" }]
+  }
+}
+
+docs {
+  A soil analysis of a lot (legacy `actividad:` with `tipo: 'analisis_suelo'`): the laboratory (a third
+  party of the account), the report data, the measured variables (each once: 400 VALIDATION_ERROR) and
+  the files (by file name, uploaded through the images API). PATCH /soil-analyses/:id with `values` or
+  `files` replaces them whole. GET /soil-analyses?lotId=&fieldId=&campaignId=. Closed campaign: 409.
+}
