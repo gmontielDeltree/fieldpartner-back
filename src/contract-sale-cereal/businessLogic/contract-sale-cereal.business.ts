@@ -10,6 +10,7 @@ import { UpdateContractSaleCerealDto } from '../dto/update-contract-sale-cereal.
 import { ContractSaleCerealRow } from '../dto/contract-sale-cereal.dto';
 import {
   assertDeliveriesWithin,
+  activationChanges,
   commitChanges,
   contractAmounts,
   contractZafra,
@@ -110,11 +111,14 @@ export class ContractSaleCerealBusiness {
         },
         tx,
       );
-      await this.stock.commitCropWithin(
-        tx,
-        accountId,
-        commitChanges(null, { campaignId: campaign.id, zafra, cropId: dto.cropId, kg: dto.kg }),
-      );
+      // A contract born withdrawn (isActive false) commits nothing.
+      if (dto.isActive !== false) {
+        await this.stock.commitCropWithin(
+          tx,
+          accountId,
+          commitChanges(null, { campaignId: campaign.id, zafra, cropId: dto.cropId, kg: dto.kg }),
+        );
+      }
       return created;
     });
   }
@@ -173,14 +177,14 @@ export class ContractSaleCerealBusiness {
         tx,
       );
 
-      await this.stock.commitCropWithin(
-        tx,
-        owner,
-        commitChanges(
-          { campaignId: before.campaignId, zafra: before.zafra, cropId: before.cropId, kg: before.kg },
-          { campaignId: updated.campaignId, zafra: updated.zafra, cropId: updated.cropId, kg: updated.kg },
-        ),
+      const activating = before.isActive !== updated.isActive;
+      const delivered = activating ? ((await this.contracts.deliveredKgOf([id], tx)).get(id) ?? 0) : 0;
+      const changes = activationChanges(
+        { campaignId: before.campaignId, zafra: before.zafra, cropId: before.cropId, kg: before.kg, isActive: before.isActive },
+        { campaignId: updated.campaignId, zafra: updated.zafra, cropId: updated.cropId, kg: updated.kg, isActive: updated.isActive },
+        delivered,
       );
+      if (changes.length) await this.stock.commitCropWithin(tx, owner, changes);
       return updated;
     });
   }

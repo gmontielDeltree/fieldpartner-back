@@ -120,3 +120,24 @@ export function commitChanges(before: CommittedPart | null, after: CommittedPart
   changes.push({ ...after, deltaKg: D(after.kg) });
   return changes;
 }
+
+/**
+ * Committed kg of an edit that may also activate or withdraw the contract (decided 03-12-2026):
+ *   - active → active: `commitChanges` (the kg difference, moved if campaign / zafra / crop change);
+ *   - active → inactive: releases what is still committed and not delivered (kg − delivered, ≥ 0);
+ *     the delivered kg are not touched;
+ *   - inactive → active: commits again kg − delivered (≥ 0) on the contract's balance;
+ *   - inactive → inactive: nothing (a withdrawn contract commits nothing).
+ */
+export function activationChanges(
+  before: CommittedPart & { isActive: boolean },
+  after: CommittedPart & { isActive: boolean },
+  deliveredKg: Prisma.Decimal.Value,
+): CropCommitChange[] {
+  const pending = (kg: Prisma.Decimal.Value) => Prisma.Decimal.max(0, D(kg).minus(D(deliveredKg)));
+  const part = ({ campaignId, zafra, cropId }: CommittedPart) => ({ campaignId, zafra, cropId });
+  if (before.isActive && after.isActive) return commitChanges(before, after);
+  const kg = before.isActive ? pending(before.kg).negated() : after.isActive ? pending(after.kg) : D(0);
+  if (kg.isZero()) return [];
+  return [{ ...part(before.isActive ? before : after), deltaKg: kg }];
+}

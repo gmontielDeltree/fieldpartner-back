@@ -39,6 +39,11 @@ describe('ContractSaleCerealService (KAN-73)', () => {
     const [dto] = await service.findAll(admin, {});
     expect(repository.deliveredKgOf).toHaveBeenCalledWith(['csc-1']);
     expect(dto).toMatchObject({ id: 'csc-1', deliveredKg: 320 });
+    expect(dto.overDeliveredKg).toBe(0);
+    // Over-delivery is not blocked, only reported.
+    repository.deliveredKgOf.mockResolvedValueOnce(new Map([['csc-1', 1250]]));
+    const [over] = await service.findAll(admin, {});
+    expect(over).toMatchObject({ deliveredKg: 1250, kg: 1000, overDeliveredKg: 250 });
   });
 
   it('a contract of another account is a 404', async () => {
