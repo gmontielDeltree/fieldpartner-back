@@ -25,7 +25,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "db:new-migration": "ts-node --transpile-only scripts/new-migration.ts",
     "db:check-drift": "ts-node --transpile-only scripts/check-schema-drift.ts",
-    "db:check-migrations": "ts-node --transpile-only scripts/check-migrations.ts"
+    "db:check-migrations": "ts-node --transpile-only scripts/check-migrations.ts",
+    "db:bootstrap-admin": "ts-node --transpile-only scripts/bootstrap-admin.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1156.0",
