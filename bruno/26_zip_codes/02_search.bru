@@ -1,0 +1,16 @@
+meta {
+  name: Search ZipCodes (country + code)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/zip-codes?countryCode=AR&code=7000
+  body: none
+  auth: none
+}
+
+params:query {
+  countryCode: AR
+  code: 7000
+}

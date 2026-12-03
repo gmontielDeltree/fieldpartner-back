@@ -57,7 +57,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 1. **Roles explícitos.** `@UseGuards(RolesGuard)` en el controller y `@Roles(...)` a nivel clase
    y/o método. Ningún endpoint de escritura queda sin `@Roles`.
    - **Catálogos globales** (country, category, entity-category, crop, movement-type, input-type, licence-type,
-     type-device, system, feature-module, menu-module y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
+     type-device, system, feature-module, menu-module, zip-code y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
      solo `@Roles(UserRole.GENERAL_ADMIN)`.
      No confundir `category` (categorías de **insumos**, `Input.categoryId`) con
      `entity-category` (categorías de **terceros**: contratista, proveedor…; las apps la
@@ -176,6 +176,12 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   mismas reglas, ids determinísticos (`stableId` del `_id` viejo, sin columnas de enlace), una
   transacción por cuenta. Matriz, orden, reglas de estado y riesgos en `docs/migracion-de-datos.md`;
   se prueban con `npm run couch:fake` (fixture `scripts/fixtures/couchdb.json`), nunca contra producción.
+- **Códigos postales (`/zip-codes`, KAN-76):** catálogo global (ex CouchDB `zip-code-arg` / `zip-code-pry`).
+  `GET /zip-codes?countryCode=AR&code=7000` devuelve las localidades de ese código (país ISO de 2 letras y código,
+  los dos obligatorios, en mayúsculas; a lo sumo 50 filas): no se lista el catálogo entero. Un código cubre varias
+  localidades, así que la clave es país + código + localidad + provincia. Se carga con
+  `npm run import:couch-zip-codes` (dry-run por defecto, `-- --apply`, idempotente con `skipDuplicates`; solo
+  `zip-code-pry` lleva `COUCHDB_DB_SUFFIX`, como lo leía el front). Brasil no está: el front usa viacep.
 - **Numeradores (`/numerators`, KAN-71):** `POST /numerators/:type/take` reserva el número
   con un solo `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` (atómico, sin carreras, crea el
   numerador la primera vez); `GET /numerators/:type/peek` solo muestra el próximo. No hay

@@ -48,6 +48,7 @@ import { MenuModuleModule } from './menu-module/menu-module.module';
 import { TypeDeviceModule } from './type-device/type-device.module';
 import { UsersModule } from './users/users.module';
 import { HealthModule } from './health/health.module';
+import { ZipCodeModule } from './zip-code/zip-code.module';
 
 @Module({
   imports: [
@@ -102,6 +103,7 @@ import { HealthModule } from './health/health.module';
     TypeDeviceModule,
     UsersModule,
     HealthModule,
+    ZipCodeModule,
   ],
   providers: [
     // Rate limiting runs first, before authentication, so floods on public

@@ -1,0 +1,11 @@
+meta {
+  name: Get ZipCode
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/zip-codes/{{zipCodeId}}
+  body: none
+  auth: none
+}

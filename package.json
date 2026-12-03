@@ -26,6 +26,7 @@
     "import:couch-catalogs": "ts-node --transpile-only scripts/import-couchdb-catalogs.ts",
     "import:couch-activities": "ts-node --transpile-only scripts/import-couchdb-activities.ts",
     "couch:fake": "ts-node --transpile-only scripts/fake-couchdb.ts",
+    "import:couch-zip-codes": "ts-node --transpile-only scripts/import-couchdb-zip-codes.ts",
     "prisma:studio": "prisma studio",
     "prisma:deploy": "prisma migrate deploy",
     "db:new-migration": "ts-node --transpile-only scripts/new-migration.ts",
