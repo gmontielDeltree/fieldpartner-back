@@ -1,0 +1,48 @@
+meta {
+  name: Create Field Note (tour)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/field-notes
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "lotId": "{{lotId}}",
+    "campaignId": "{{campaignId}}",
+    "date": "2026-12-01",
+    "name": "Recorrida de control",
+    "nextVisit": "2026-12-15",
+    "points": [
+      {
+        "name": "Punto 1",
+        "longitude": -60.9975,
+        "latitude": -33.9971,
+        "notes": "Chinche en el borde",
+        "details": [{ "name": "Plaga", "value": "alta" }],
+        "files": [
+          { "kind": "PHOTO", "fileName": "0b0b8f2e-6f0c-4c1b-9a37-2a6a0f3b5c11.jpeg", "originalName": "foto.jpeg" },
+          { "kind": "AUDIO", "fileName": "7c2d1a4e-1b9e-4f3a-8f55-0a1b2c3d4e5f.webm" }
+        ]
+      }
+    ]
+  }
+}
+
+docs {
+  A field tour of a lot (legacy `actividad:` with `tipo: 'nota'`) with its inspection points, in one
+  transaction. Each point is a PostGIS point (WGS84 longitude / latitude). Photos and audios are
+  uploaded first through the images API (`/general/upload`) and referenced by their file name.
+
+  Lot and campaign (optional) of the account: 400 INVALID_REFERENCE. Closed campaign: 409
+  CAMPAIGN_CLOSED (also editing or deleting a tour of it). PATCH /field-notes/:id with `points`
+  replaces the stored points whole. GET /field-notes?lotId=&fieldId=&campaignId=&from=&to=.
+}

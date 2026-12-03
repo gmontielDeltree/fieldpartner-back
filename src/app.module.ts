@@ -39,6 +39,8 @@ import { TransportDocumentModule } from './transport-document/transport-document
 import { CertificateDepositModule } from './certificate-deposit/certificate-deposit.module';
 import { CampaignExpenseModule } from './campaign-expense/campaign-expense.module';
 import { ActivityModule } from './activity/activity.module';
+import { FieldNoteModule } from './field-note/field-note.module';
+import { SoilAnalysisModule } from './soil-analysis/soil-analysis.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -90,6 +92,8 @@ import { UsersModule } from './users/users.module';
     CertificateDepositModule,
     CampaignExpenseModule,
     ActivityModule,
+    FieldNoteModule,
+    SoilAnalysisModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

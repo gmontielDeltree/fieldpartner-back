@@ -97,6 +97,10 @@ export class LotRepository {
       db.stockMovement.count({ where: { lotId: id } }),
       db.exitField.count({ where: { lotId: id } }),
       db.campaignExpense.count({ where: { lotId: id } }),
+      // KAN-76: crop cycles (with their labors), field tours and soil analyses.
+      db.cropCycle.count({ where: { lotId: id } }),
+      db.fieldNote.count({ where: { lotId: id } }),
+      db.soilAnalysis.count({ where: { lotId: id } }),
     ]);
     return counts.reduce((a, b) => a + b, 0);
   }
