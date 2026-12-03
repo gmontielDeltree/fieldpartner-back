@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
+import { NumeratorModule } from '../numerator/numerator.module';
 import { StockModule } from '../stock/stock.module';
 import { WithdrawalOrderModule } from '../withdrawal-order/withdrawal-order.module';
 import { ActivityController, CropCycleController } from './activity.controller';
@@ -12,7 +13,7 @@ import { ActivityBusiness } from './businessLogic/activity.business';
 
 /** Crop cycles, their valuation and their labors (KAN-76): routes /crop-cycles and /activities. */
 @Module({
-  imports: [PrismaModule, WithdrawalOrderModule, StockModule],
+  imports: [PrismaModule, WithdrawalOrderModule, StockModule, NumeratorModule],
   controllers: [CropCycleController, ActivityController],
   providers: [CropCycleRepository, ActivityRepository, CropCycleService, ActivityService, CropCycleBusiness, ActivityBusiness],
 })

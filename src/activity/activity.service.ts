@@ -39,6 +39,10 @@ export class ActivityService {
     return toActivityDto(await this.business.execute(id, accountFilter(caller), caller.id ?? null, dto));
   }
 
+  async stampWorkOrder(id: string, caller: Caller): Promise<ActivityDto> {
+    return toActivityDto(await this.business.stampWorkOrder(id, accountFilter(caller)));
+  }
+
   async remove(id: string, caller: Caller): Promise<void> {
     await this.business.remove(id, accountFilter(caller));
   }

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { ActivityStatus, ActivityType, InOutDirection, Prisma, StockItemType, WithdrawalOrderType, WithdrawalState } from '@prisma/client';
+import { ActivityStatus, ActivityType, InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalOrderType, WithdrawalState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
+import { NumeratorRepository } from '../../numerator/numerator.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PlannedChange, StockBusiness } from '../../stock/businessLogic/stock.business';
 import { stockKeyOf } from '../../stock/businessLogic/stock.rules';
@@ -60,7 +61,26 @@ export class ActivityBusiness {
     private readonly cycles: CropCycleBusiness,
     private readonly orders: WithdrawalOrderBusiness,
     private readonly stock: StockBusiness,
+    private readonly numerators: NumeratorRepository,
   ) {}
+
+  /**
+   * Numbers the printed work order of a labor, once (the legacy agenda kept `orden_trabajo` in the
+   * labor): the number of its withdrawal order if it has one, else the next WORK_ORDER of the account.
+   * Reprints keep it. It is only a document number: any state, also with the campaign closed.
+   */
+  async stampWorkOrder(id: string, accountId: string | undefined): Promise<ActivityRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await this.activities.lock(id, accountId, tx);
+      if (!locked) throw new NotFoundException(`Activity ${id} not found`);
+      if (locked.workOrderNumber === null) {
+        const order = locked.withdrawalOrderId ? await this.activities.orderNumberOf(locked.withdrawalOrderId, tx) : null;
+        const workOrderNumber = order?.orderNumber ?? (await this.numerators.takeNext(locked.accountId, NumeratorType.WORK_ORDER, tx));
+        await this.activities.update(id, { workOrderNumber, workOrderIssuedAt: new Date() }, tx);
+      }
+      return (await this.activities.findOne(id, undefined, tx)) as ActivityRow;
+    });
+  }
 
   async create(accountId: string, dto: CreateActivityDto): Promise<ActivityRow> {
     return this.prisma.$transaction(async (tx) => {

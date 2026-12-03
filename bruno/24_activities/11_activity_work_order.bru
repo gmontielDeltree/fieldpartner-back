@@ -1,0 +1,17 @@
+meta {
+  name: Number Work Order (print)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/activities/{{activityId}}/work-order
+  auth: none
+}
+
+docs {
+  Numbers the printed work order of a labor, once, in a transaction with the labor locked: the
+  number of its withdrawal order if it has one, else the next WORK_ORDER of the account. The labor
+  keeps `workOrderNumber` and `workOrderIssuedAt`: reprints (and two prints at once) get the same
+  number. Any state, also with the campaign closed (it is only a document number).
+}
