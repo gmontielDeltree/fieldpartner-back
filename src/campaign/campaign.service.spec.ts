@@ -30,6 +30,8 @@ describe('CampaignService (account scoping)', () => {
         deleteMany: jest.fn(),
       },
     };
+    prisma.activity = { count: jest.fn().mockResolvedValue(0) };
+    prisma.$queryRaw = jest.fn();
     prisma.$transaction = jest.fn((fn: (tx: unknown) => unknown) => fn(prisma));
     const repository = new CampaignRepository(prisma);
     service = new CampaignService(repository, new CampaignBusiness(prisma, repository));
@@ -81,6 +83,52 @@ describe('CampaignService (account scoping)', () => {
       where: { id: 'ly1', lockedAt: null },
       data: { lockedAt: expect.any(Date) },
     });
+  });
+
+  it('closing: campaign row locked, update and layout lock in the same transaction', async () => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '24/25', state: 'ACTIVE', lotLayoutId: 'ly1' });
+    prisma.campaign.update.mockResolvedValue({ id: 'c1', state: 'CLOSED', lotLayoutId: 'ly1' });
+    await service.update('c1', { state: 'CLOSED' }, admin);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.activity.count).toHaveBeenCalledWith({ where: { cycle: { campaignId: 'c1' }, status: 'PLANNED' } });
+    expect(prisma.activity.count).toHaveBeenCalledWith({ where: { cycle: { campaignId: 'c1' }, status: 'SCHEDULED' } });
+  });
+
+  it.each([
+    ['PLANNED', 2, 0],
+    ['SCHEDULED', 0, 1],
+  ])('closing with %s labors is 409 CAMPAIGN_HAS_PENDING_ACTIVITIES and nothing changes', async (_, planned, scheduled) => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '24/25', state: 'ACTIVE', lotLayoutId: 'ly1' });
+    prisma.activity.count.mockImplementation(({ where }: any) => Promise.resolve(where.status === 'PLANNED' ? planned : scheduled));
+    const error = await service.update('c1', { state: 'CLOSED' }, admin).catch((e) => e);
+    expect(error).toBeInstanceOf(BusinessException);
+    expect(error.getStatus()).toBe(409);
+    expect(error.getResponse()).toEqual(
+      expect.objectContaining({ code: 'CAMPAIGN_HAS_PENDING_ACTIVITIES', details: { planned, scheduled } }),
+    );
+    expect(prisma.campaign.update).not.toHaveBeenCalled();
+    expect(prisma.lotLayout.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('only labors already EXECUTED: the campaign closes', async () => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '24/25', state: 'INACTIVE', lotLayoutId: 'ly1' });
+    prisma.campaign.update.mockResolvedValue({ id: 'c1', state: 'CLOSED', lotLayoutId: 'ly1' });
+    await expect(service.update('c1', { state: 'CLOSED' }, admin)).resolves.toEqual(expect.objectContaining({ state: 'CLOSED' }));
+  });
+
+  it('editing an already CLOSED campaign (name) does not count labors again', async () => {
+    prisma.campaign.findFirst.mockResolvedValue({ id: 'c1', accountId: 'acc-1', name: '24/25', state: 'CLOSED', lotLayoutId: 'ly1' });
+    prisma.campaign.update.mockResolvedValue({ id: 'c1', state: 'CLOSED', lotLayoutId: 'ly1' });
+    await service.update('c1', { name: '24/25 bis', state: 'CLOSED' }, admin);
+    expect(prisma.activity.count).not.toHaveBeenCalled();
+  });
+
+  it('a campaign born CLOSED locks its layout inside the create transaction', async () => {
+    prisma.campaign.create.mockResolvedValue({ id: 'c1', state: 'CLOSED', lotLayoutId: 'ly1' });
+    await service.create({ name: '23/24', lotLayoutId: 'ly1', state: 'CLOSED' }, admin);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.lotLayout.updateMany).toHaveBeenCalledWith({ where: { id: 'ly1', lockedAt: null }, data: { lockedAt: expect.any(Date) } });
   });
 
   it('an open campaign does not lock its layout', async () => {
