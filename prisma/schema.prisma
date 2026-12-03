@@ -160,14 +160,18 @@ model Country {
   @@map("countries")
 }
 
+/// Global catalog of postal codes (ex CouchDB zip-code-arg / zip-code-pry). A code covers
+/// several localities, so the business key is country + code + locality + state.
 model ZipCode {
   id          Int    @id @default(autoincrement())
   code        String
   locality    String
   state       String
+  /// ISO 3166-1 alpha-2, the same code as `countries.code` (AR, PY).
   countryCode String
 
-  @@unique([code, countryCode])
+  @@unique([countryCode, code, locality, state])
+  @@index([countryCode, code])
   @@map("zip_codes")
 }
 

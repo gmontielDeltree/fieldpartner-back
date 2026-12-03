@@ -21,6 +21,7 @@
     "prisma:generate": "prisma generate",
     "import:couch-menus": "ts-node --transpile-only scripts/import-couchdb-menus.ts",
     "import:couch-fields": "ts-node --transpile-only scripts/import-couchdb-fields.ts",
+    "import:couch-zip-codes": "ts-node --transpile-only scripts/import-couchdb-zip-codes.ts",
     "prisma:studio": "prisma studio",
     "prisma:deploy": "prisma migrate deploy",
     "db:new-migration": "ts-node --transpile-only scripts/new-migration.ts",
