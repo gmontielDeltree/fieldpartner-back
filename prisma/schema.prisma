@@ -467,6 +467,7 @@ model Account {
   campaignExpenses    CampaignExpense[]
   cropCycles          CropCycle[]
   activities          Activity[]
+  activityExecutions  ActivityExecution[]
 
   @@map("accounts")
 }
@@ -513,6 +514,7 @@ model User {
   stockMovements  StockMovement[]
   withdrawals     WithdrawalOrderWithdrawal[]
   exitFields      ExitField[]
+  executions      ActivityExecution[]
 
   @@map("users")
 }
@@ -653,6 +655,7 @@ model Input {
   withdrawalOrderItems WithdrawalOrderItem[]
   cropCyclePrices      CropCycleSupplyPrice[]
   activitySupplies     ActivitySupply[]
+  executionSupplies    ExecutionSupply[]
 
   @@map("inputs")
 }
@@ -721,6 +724,8 @@ model Deposit {
   exitFields           ExitField[]
   withdrawalOrderItems WithdrawalOrderItem[]
   activitySupplies     ActivitySupply[]
+  executionSupplies    ExecutionSupply[]
+  harvestExecutions    ActivityExecution[]   @relation("ExecutionHarvestDeposit")
 
   @@map("deposits")
 }
@@ -896,6 +901,7 @@ model Vehicle {
   transportDocsTrailer1 TransportDocument[]    @relation("TDTrailer1")
   transportDocsTrailer2 TransportDocument[]    @relation("TDTrailer2")
   activityVehicles      ActivityVehicle[]
+  executionVehicles     ExecutionVehicle[]
 
   @@unique([accountId, patent])
   @@map("vehicles")
@@ -973,6 +979,9 @@ model SocialEntity {
   activitiesAsContractor  Activity[]           @relation("ActivityContractor")
   activitiesAsEngineer    Activity[]           @relation("ActivityEngineer")
   activityServices        ActivityService[]
+  executionsAsContractor  ActivityExecution[]  @relation("ExecutionContractor")
+  executionsAsEngineer    ActivityExecution[]  @relation("ExecutionEngineer")
+  executionServices       ExecutionService[]
 
   @@unique([accountId, taxCode])
   @@unique([accountId, document])
@@ -1240,15 +1249,16 @@ model OriginDestination {
 }
 
 model LaborService {
-  id               String                  @id @default(uuid())
-  accountId        String
-  account          Account                 @relation(fields: [accountId], references: [id])
-  service          String
-  description      String?
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  cropCyclePrices  CropCycleServicePrice[]
-  activityServices ActivityService[]
+  id                String                  @id @default(uuid())
+  accountId         String
+  account           Account                 @relation(fields: [accountId], references: [id])
+  service           String
+  description       String?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  cropCyclePrices   CropCycleServicePrice[]
+  activityServices  ActivityService[]
+  executionServices ExecutionService[]
 
   @@map("labor_services")
 }
@@ -1900,10 +1910,11 @@ model Activity {
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
-  sowing   ActivitySowingDetail?
-  supplies ActivitySupply[]
-  services ActivityService[]
-  vehicles ActivityVehicle[]
+  sowing    ActivitySowingDetail?
+  execution ActivityExecution?
+  supplies  ActivitySupply[]
+  services  ActivityService[]
+  vehicles  ActivityVehicle[]
 
   @@index([accountId, status])
   @@index([cycleId])
@@ -1981,4 +1992,109 @@ model ActivityVehicle {
 
   @@index([activityId])
   @@map("activity_vehicles")
+}
+
+/// The execution of a labor (KAN-76 phase 3): what was actually done, 1:1 with the labor. Written once,
+/// in the same transaction as the stock outflows of its supplies, the completion of the labor's withdrawal
+/// order, the grain income of a harvest and the labor's EXECUTED state. Never edited.
+model ActivityExecution {
+  id               String        @id @default(uuid())
+  accountId        String
+  account          Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  activityId       String        @unique
+  activity         Activity      @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  /// Day the labor was done.
+  date             DateTime      @db.Date
+  startTime        DateTime?
+  endTime          DateTime?
+  hectares         Decimal?      @db.Decimal(18, 4)
+  contractorId     String?
+  contractor       SocialEntity? @relation("ExecutionContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  engineerId       String?
+  engineer         SocialEntity? @relation("ExecutionEngineer", fields: [engineerId], references: [id], onDelete: Restrict)
+  comment          String?
+  temperatureMin   Decimal?      @db.Decimal(18, 4)
+  temperatureMax   Decimal?      @db.Decimal(18, 4)
+  humidityMin      Decimal?      @db.Decimal(18, 4)
+  humidityMax      Decimal?      @db.Decimal(18, 4)
+  windMin          Decimal?      @db.Decimal(18, 4)
+  windMax          Decimal?      @db.Decimal(18, 4)
+  /// HARVEST: yield obtained in Tn/ha, grain moisture and the kg that came into stock (deposit without location,
+  /// where the field exit takes it out).
+  harvestYield     Decimal?      @db.Decimal(18, 4)
+  harvestMoisture  Decimal?      @db.Decimal(18, 4)
+  harvestKg        Decimal?      @db.Decimal(18, 4)
+  harvestDepositId String?
+  harvestDeposit   Deposit?      @relation("ExecutionHarvestDeposit", fields: [harvestDepositId], references: [id], onDelete: Restrict)
+  /// Sum of the supplies and services.
+  totalCost        Decimal       @default(0) @db.Decimal(18, 4)
+  /// Confirmed from the work order with what was scheduled (no wizard).
+  quick            Boolean       @default(false)
+  userId           String?
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt        DateTime      @default(now())
+
+  supplies ExecutionSupply[]
+  services ExecutionService[]
+  vehicles ExecutionVehicle[]
+
+  @@index([accountId])
+  @@map("activity_executions")
+}
+
+/// A supply actually used: always out of a deposit. `stockAmount` is what the execution took out of the
+/// stock (the total minus what the labor's withdrawal order had already withdrawn from the same place).
+model ExecutionSupply {
+  id            String            @id @default(uuid())
+  executionId   String
+  execution     ActivityExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  position      Int
+  inputId       String
+  input         Input             @relation(fields: [inputId], references: [id], onDelete: Restrict)
+  dosePerHa     Decimal           @db.Decimal(18, 4)
+  totalQuantity Decimal           @db.Decimal(18, 4)
+  unitPrice     Decimal?          @db.Decimal(18, 4)
+  totalCost     Decimal           @default(0) @db.Decimal(18, 4)
+  depositId     String
+  deposit       Deposit           @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  location      String?
+  lotNumber     String?
+  stockAmount   Decimal           @default(0) @db.Decimal(18, 4)
+
+  @@index([executionId])
+  @@map("execution_supplies")
+}
+
+/// A service actually done: units × unit price.
+model ExecutionService {
+  id             String            @id @default(uuid())
+  executionId    String
+  execution      ActivityExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  position       Int
+  laborServiceId String?
+  laborService   LaborService?     @relation(fields: [laborServiceId], references: [id], onDelete: Restrict)
+  description    String?
+  contractorId   String?
+  contractor     SocialEntity?     @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  units          Decimal           @db.Decimal(18, 4)
+  unitPrice      Decimal           @db.Decimal(18, 4)
+  totalCost      Decimal           @default(0) @db.Decimal(18, 4)
+  comment        String?
+
+  @@index([executionId])
+  @@map("execution_services")
+}
+
+/// A vehicle used, with its hours.
+model ExecutionVehicle {
+  id          String            @id @default(uuid())
+  executionId String
+  execution   ActivityExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  position    Int
+  vehicleId   String
+  vehicle     Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  hours       Decimal?          @db.Decimal(18, 4)
+
+  @@index([executionId])
+  @@map("execution_vehicles")
 }

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { ActivitySowingDto, ActivitySupplyDto, ActivityServiceDto, ActivityVehicleDto, UpdateActivityDto } from '../dto/activity-input.dto';
 import { ActivityDto } from '../dto/activity.dto';
+import { ExecutionSupplyDto } from '../dto/execute-activity.dto';
 import { activityTotal, serviceCost, supplyAmounts } from './activity.rules';
 
 /** Builds the Prisma data of a labor (header, sowing and lines) from a body or a stored labor. */
@@ -67,6 +68,18 @@ export const serviceRow = (l: ActivityServiceDto, position: number) => ({
 });
 
 export const vehicleRow = (l: ActivityVehicleDto, position: number) => ({ position, vehicleId: l.vehicleId, hours: l.hours ?? null });
+
+/** A supply of an execution (without `stockAmount`, which depends on the order's withdrawals). */
+export const executionSupplyRow = (l: ExecutionSupplyDto, position: number, hectares: Prisma.Decimal.Value | null | undefined) => ({
+  position,
+  inputId: l.inputId,
+  dosePerHa: l.dosePerHa,
+  unitPrice: l.unitPrice ?? null,
+  depositId: l.depositId.trim(),
+  location: text(l.location),
+  lotNumber: text(l.lotNumber),
+  ...supplyAmounts(l, hectares),
+});
 
 /** Total of the lines that will be stored. */
 export const totalOf = (rows: { totalCost: Prisma.Decimal }[]) => activityTotal(rows.map((r) => r.totalCost));

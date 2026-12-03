@@ -1,0 +1,44 @@
+meta {
+  name: Execute Activity (wizard)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/activities/{{activityId}}/execute
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "date": "2026-11-03",
+    "startTime": "2026-11-03T08:00:00.000Z",
+    "endTime": "2026-11-03T12:30:00.000Z",
+    "hectares": 40,
+    "temperatureMin": 12,
+    "temperatureMax": 24,
+    "windMax": 15,
+    "supplies": [
+      { "inputId": "{{inputId}}", "dosePerHa": 2.25, "unitPrice": 4, "depositId": "{{depositId}}", "location": "" }
+    ],
+    "services": [{ "description": "Siembra", "units": 40, "unitPrice": 30 }],
+    "vehicles": [{ "vehicleId": "{{vehicleId}}", "hours": 4.5 }]
+  }
+}
+
+docs {
+  Executes a SCHEDULED labor in ONE transaction: the execution and its real lines, the labor's
+  withdrawal order COMPLETED (what it still had reserved is released), a "Labores" outflow per
+  supply (sourceType ACTIVITY_EXECUTION) of what the order had not withdrawn already from the same
+  place, and the labor EXECUTED. What does not come is taken from the labor as scheduled (header and
+  lines). Every supply needs its deposit (400 SUPPLY_WITHOUT_DEPOSIT).
+
+  Without stock and without negative stock in the deposit: 409 INSUFFICIENT_STOCK and nothing is
+  written. Once per labor: 409 ACTIVITY_EXECUTED. A PLANNED labor: 409 ACTIVITY_NOT_SCHEDULED.
+  Closed campaign: 409 CAMPAIGN_CLOSED. The response is the labor with its `execution`.
+}
