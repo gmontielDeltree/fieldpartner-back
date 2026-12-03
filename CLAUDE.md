@@ -323,6 +323,20 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   (nacieron `PLANNED` o se copiaron de un plan; `?inPlan=true|false`): el plan, sus copias y el lado planificado de Real vs
   Planificado leen solo esas (`activityIds` del ciclo también). Borrar desde la agenda una labor del plan la vuelve a
   `PLANNED` (lo decide el front) en vez de borrarla.
+  **Ejecución (fase 3):** `POST /activities/:id/execute`, solo para una labor `SCHEDULED` (ejecutada → 409
+  `ACTIVITY_EXECUTED`, planificada → 409 `ACTIVITY_NOT_SCHEDULED`). Es **una** transacción, todo o nada:
+  `activity_executions` (1:1, `activityId` único) + `execution_supplies` / `_services` / `_vehicles`; la orden de retiro
+  de la labor `COMPLETED` (`WithdrawalOrderBusiness.completeWithin`: libera lo que seguía reservado y lo anota como
+  retirado, sin movimiento); un egreso "Labores" por insumo (`sourceType` `ACTIVITY_EXECUTION`, `sourceId` = id de la
+  ejecución, lote como origen) de lo que la orden **no** había retirado ya del mismo lugar (insumo + depósito +
+  ubicación + lote; `stockAmount` en la línea): los retiros confirmados desde Órdenes de retiro ya sacaron su stock;
+  en una cosecha, el ingreso del grano: rinde (Tn/ha) × ha × 1000 kg en la campaña + zafra + cultivo del ciclo y el
+  depósito elegido, **sin ubicación** (de ahí lo saca la salida de campo), `sourceType` `HARVEST`; y la labor `EXECUTED`.
+  Lo que no viene en el body se toma de la labor programada: la confirmación rápida manda solo `{ date, quick: true }`.
+  Cada insumo necesita su depósito (400 `SUPPLY_WITHOUT_DEPOSIT`); la cosecha, cultivo del ciclo, hectáreas, rinde y
+  depósito (400 `HARVEST_DATA_REQUIRED`). Sin stock y sin negativo, 409 `INSUFFICIENT_STOCK` y no queda nada. No se
+  edita ni se deshace (un error se corrige con un ajuste de stock). La labor trae su `execution` en la respuesta.
+  Orden de bloqueo: labor → ciclo → orden → stock.
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).

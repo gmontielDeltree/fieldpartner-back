@@ -219,4 +219,27 @@ describe('WithdrawalOrderBusiness', () => {
       expect(orders.delete).toHaveBeenCalled();
     });
   });
+
+  describe('completeWithin (the execution of its labor, KAN-76)', () => {
+    it('releases what was pending, records it as withdrawn without a movement and completes the order', async () => {
+      const order = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }, { id: 'i2', original: 5, withdrawn: 5 }]);
+      const date = new Date('2026-11-03T00:00:00.000Z');
+      await business.completeWithin(tx as any, 'acc-1', order as any, 'u-1', date);
+
+      expect(stock.reserveWithin).toHaveBeenCalledWith(tx, 'acc-1', [{ key: stockKey({ location: 'A' }), delta: -6 }]);
+      expect(stock.moveWithin).not.toHaveBeenCalled();
+      expect(orders.setWithdrawn).toHaveBeenCalledTimes(1);
+      expect(orders.setWithdrawn.mock.calls[0][0]).toBe('i1');
+      expect(orders.setWithdrawn.mock.calls[0][1].toNumber()).toBe(10);
+      expect(orders.insertWithdrawals).toHaveBeenCalledWith([{ itemId: 'i1', amount: D(6), withdrawalDate: date, userId: 'u-1' }], tx);
+      expect(orders.setState).toHaveBeenCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
+    });
+
+    it('everything withdrawn already: only the state', async () => {
+      await business.completeWithin(tx as any, 'acc-1', orderRow([{ id: 'i1', original: 10, withdrawn: 10 }]) as any, null, new Date());
+      expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.insertWithdrawals).not.toHaveBeenCalled();
+      expect(orders.setState).toHaveBeenCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
+    });
+  });
 });

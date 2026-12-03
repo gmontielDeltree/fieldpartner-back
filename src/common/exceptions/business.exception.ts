@@ -95,6 +95,12 @@ export enum BusinessErrorCode {
   CAMPAIGN_HAS_PLAN          = 'CAMPAIGN_HAS_PLAN',
   /** The labor's withdrawal order already has withdrawals: its supplies cannot change. */
   ACTIVITY_ORDER_STARTED     = 'ACTIVITY_ORDER_STARTED',
+  /** Only a SCHEDULED labor (in the lot agenda) is executed. */
+  ACTIVITY_NOT_SCHEDULED     = 'ACTIVITY_NOT_SCHEDULED',
+  /** A supply of an execution without the deposit it comes out of. */
+  SUPPLY_WITHOUT_DEPOSIT     = 'SUPPLY_WITHOUT_DEPOSIT',
+  /** A harvest without crop, hectares, yield or grain deposit. */
+  HARVEST_DATA_REQUIRED      = 'HARVEST_DATA_REQUIRED',
 
   // ── General ───────────────────────────────────────────────────────────────
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',

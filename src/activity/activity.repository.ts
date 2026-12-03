@@ -91,6 +91,23 @@ export class ActivityRepository {
     });
   }
 
+  /** What the execution of a labor needs from its cycle: the grain's campaign, zafra and crop, and the lot as origin. */
+  executionContextOf(cycleId: string, db: Db) {
+    return db.cropCycle.findUniqueOrThrow({
+      where: { id: cycleId },
+      select: { campaignId: true, zafra: true, cropId: true, lotId: true, lot: { select: { fieldId: true } } },
+    });
+  }
+
+  /** Unit of each input (the stock movements carry it). */
+  inputUnitsOf(ids: string[], db: Db) {
+    return db.input.findMany({ where: { id: { in: ids } }, select: { id: true, unitMeasurement: true } });
+  }
+
+  movementTypeByName(name: string, db: Db) {
+    return db.movementType.findFirst({ where: { name }, select: { id: true } });
+  }
+
   // ── References (validated against the account) ────────────────────────────
 
   socialEntitiesOf(accountId: string, ids: string[], db: Db) {
@@ -121,6 +138,10 @@ export class ActivityRepository {
 
   update(id: string, data: Prisma.ActivityUncheckedUpdateInput, db: Db): Promise<ActivityRow> {
     return db.activity.update({ where: { id }, data, select: ACTIVITY_SELECT });
+  }
+
+  createExecution(data: Prisma.ActivityExecutionUncheckedCreateInput, db: Db): Promise<{ id: string }> {
+    return db.activityExecution.create({ data, select: { id: true } });
   }
 
   async deleteSowing(activityId: string, db: Db): Promise<void> {

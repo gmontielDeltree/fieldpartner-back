@@ -15,6 +15,7 @@ import {
   UpdateCropCycleDto,
 } from './dto/crop-cycle-input.dto';
 import { ActivityQueryDto, CreateActivityDto, UpdateActivityDto } from './dto/activity-input.dto';
+import { ExecuteActivityDto } from './dto/execute-activity.dto';
 
 type CallerRequest = Request & { caller: Caller };
 
@@ -100,6 +101,16 @@ export class ActivityController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateActivityDto, @Req() req: CallerRequest) {
     return this.service.update(id, dto, req.caller);
+  }
+
+  /**
+   * Executes a SCHEDULED labor in one transaction (execution + stock outflows + order completed +
+   * harvest income + EXECUTED). Once per labor: an executed one is 409.
+   */
+  @Post(':id/execute')
+  @HttpCode(HttpStatus.OK)
+  execute(@Param('id') id: string, @Body() dto: ExecuteActivityDto, @Req() req: CallerRequest) {
+    return this.service.execute(id, dto, req.caller);
   }
 
   @Delete(':id')

@@ -5,6 +5,7 @@ import { ActivityRepository } from './activity.repository';
 import { ActivityBusiness } from './businessLogic/activity.business';
 import { ActivityQueryDto, CreateActivityDto, UpdateActivityDto } from './dto/activity-input.dto';
 import { ActivityDto, toActivityDto } from './dto/activity.dto';
+import { ExecuteActivityDto } from './dto/execute-activity.dto';
 
 /** Labors of the crop cycles (KAN-76), scoped to the caller. */
 @Injectable()
@@ -32,6 +33,10 @@ export class ActivityService {
 
   async update(id: string, dto: UpdateActivityDto, caller: Caller): Promise<ActivityDto> {
     return toActivityDto(await this.business.update(id, accountFilter(caller), dto));
+  }
+
+  async execute(id: string, dto: ExecuteActivityDto, caller: Caller): Promise<ActivityDto> {
+    return toActivityDto(await this.business.execute(id, accountFilter(caller), caller.id ?? null, dto));
   }
 
   async remove(id: string, caller: Caller): Promise<void> {

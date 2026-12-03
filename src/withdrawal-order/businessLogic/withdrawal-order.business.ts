@@ -187,6 +187,36 @@ export class WithdrawalOrderBusiness {
     return this.orders.delete(order.id, tx);
   }
 
+  /**
+   * The execution of the labor that owns the order (KAN-76) used the supplies: what each line still had
+   * pending is released from the reservation (no movement: the execution takes the stock out with its own
+   * "Labores" outflow), recorded as withdrawn on `withdrawalDate` and the order is COMPLETED. The order
+   * comes locked (`lockedOrder`), inside the caller's transaction.
+   */
+  async completeWithin(
+    tx: Tx,
+    accountId: string,
+    order: WithdrawalOrderRow,
+    userId: string | null,
+    withdrawalDate: Date,
+  ): Promise<void> {
+    const pending = order.items.map((item) => ({ item, amount: pendingOf(item) })).filter(({ amount }) => !amount.isZero());
+    const releases: { key: StockKey; delta: number }[] = [];
+    for (const { item, amount } of pending) {
+      const key = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId: order.campaignId }, tx);
+      if (key) releases.push({ key, delta: -amount.toNumber() });
+      await this.orders.setWithdrawn(item.id, item.originalAmount, tx);
+    }
+    if (releases.length) await this.stock.reserveWithin(tx, accountId, releases);
+    if (pending.length) {
+      await this.orders.insertWithdrawals(
+        pending.map(({ item, amount }) => ({ itemId: item.id, amount, withdrawalDate, userId })),
+        tx,
+      );
+    }
+    await this.orders.setState(order.id, WithdrawalState.COMPLETED, tx);
+  }
+
   /** An order locked (`FOR UPDATE`) with its lines; null when it no longer exists. */
   async lockedOrder(tx: Tx, accountId: string, orderId: string): Promise<WithdrawalOrderRow | null> {
     await this.orders.lockOrder(orderId, tx);
@@ -198,9 +228,10 @@ export class WithdrawalOrderBusiness {
   /**
    * The balance row of a line: the matching one (`findMatchingSupplyStock`) or, when there is
    * none yet, the line's own identity under the order's campaign (the stock creates it; an
-   * outflow there only passes if the deposit allows negative stock).
+   * outflow there only passes if the deposit allows negative stock). Also the row an activity execution
+   * takes its supplies from (KAN-76).
    */
-  private async stockKeyFor(accountId: string, campaignId: string | null, item: ItemPlace, tx: Tx): Promise<StockKey> {
+  async stockKeyFor(accountId: string, campaignId: string | null, item: ItemPlace, tx: Tx): Promise<StockKey> {
     const found = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId }, tx);
     return (
       found ??

@@ -1250,6 +1250,59 @@ DIVIDE DIVIDE
     Decimal hours "❓"
     }
   
+
+  "activity_executions" {
+    String id "🗝️"
+    DateTime date 
+    DateTime startTime "❓"
+    DateTime endTime "❓"
+    Decimal hectares "❓"
+    String comment "❓"
+    Decimal temperatureMin "❓"
+    Decimal temperatureMax "❓"
+    Decimal humidityMin "❓"
+    Decimal humidityMax "❓"
+    Decimal windMin "❓"
+    Decimal windMax "❓"
+    Decimal harvestYield "❓"
+    Decimal harvestMoisture "❓"
+    Decimal harvestKg "❓"
+    Decimal totalCost 
+    Boolean quick 
+    DateTime createdAt 
+    }
+  
+
+  "execution_supplies" {
+    String id "🗝️"
+    Int position 
+    Decimal dosePerHa 
+    Decimal totalQuantity 
+    Decimal unitPrice "❓"
+    Decimal totalCost 
+    String location "❓"
+    String lotNumber "❓"
+    Decimal stockAmount 
+    }
+  
+
+  "execution_services" {
+    String id "🗝️"
+    Int position 
+    String description "❓"
+    Decimal units 
+    Decimal unitPrice 
+    Decimal totalCost 
+    String comment "❓"
+    }
+  
+
+  "execution_vehicles" {
+    String id "🗝️"
+    Int position 
+    Decimal hours "❓"
+    }
+  
     "crops" |o--|| "CropType" : "enum:cropType"
     "crops" |o--}o "Labor" : "enum:labors"
     "movement_types" |o--|| "StockSumType" : "enum:stockSum"
@@ -1420,4 +1473,18 @@ DIVIDE DIVIDE
     "activity_services" }o--|o "social_entities" : "contractor"
     "activity_vehicles" }o--|| "activities" : "activity"
     "activity_vehicles" }o--|| "vehicles" : "vehicle"
+    "activity_executions" }o--|| "accounts" : "account"
+    "activity_executions" |o--|| "activities" : "activity"
+    "activity_executions" }o--|o "social_entities" : "contractor"
+    "activity_executions" }o--|o "social_entities" : "engineer"
+    "activity_executions" }o--|o "deposits" : "harvestDeposit"
+    "activity_executions" }o--|o "users" : "user"
+    "execution_supplies" }o--|| "activity_executions" : "execution"
+    "execution_supplies" }o--|| "inputs" : "input"
+    "execution_supplies" }o--|| "deposits" : "deposit"
+    "execution_services" }o--|| "activity_executions" : "execution"
+    "execution_services" }o--|o "labor_services" : "laborService"
+    "execution_services" }o--|o "social_entities" : "contractor"
+    "execution_vehicles" }o--|| "activity_executions" : "execution"
+    "execution_vehicles" }o--|| "vehicles" : "vehicle"
 ```

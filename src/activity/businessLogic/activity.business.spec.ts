@@ -41,7 +41,7 @@ describe('ActivityBusiness (KAN-76)', () => {
     };
     cycles = { findOrCreateWithin: jest.fn().mockResolvedValue('cy-key') };
     orders = { lockedOrder: jest.fn().mockResolvedValue(null), createWithin: jest.fn(), removeWithin: jest.fn() };
-    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, cycles as any, orders as any);
+    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, cycles as any, orders as any, {} as any);
   });
 
   const dto = (over: Record<string, unknown> = {}) =>
@@ -181,7 +181,7 @@ describe('ActivityBusiness — lot agenda: cycle by keys and reservation (KAN-76
       createWithin: jest.fn().mockResolvedValue({ id: 'wo-2' }),
       removeWithin: jest.fn(),
     };
-    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, cycles as any, orders as any);
+    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, cycles as any, orders as any, {} as any);
   });
 
   const body = (over: Record<string, unknown> = {}) =>

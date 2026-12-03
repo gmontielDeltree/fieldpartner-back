@@ -1,0 +1,30 @@
+meta {
+  name: Quick Confirm Activity / Execute Harvest
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/activities/{{activityId}}/execute
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  { "date": "2026-11-03", "quick": true }
+}
+
+docs {
+  Quick confirmation from the work order: the same endpoint with only the date, so the execution
+  copies what was scheduled (supplies, services, vehicles, hectares, contractor).
+
+  A HARVEST needs the yield and the grain deposit:
+    { "date": "2027-04-12", "harvestYield": 3.5, "harvestMoisture": 14, "harvestDepositId": "..." }
+  The grain comes in as yield (Tn/ha) × ha × 1000 kg in the cycle's campaign + zafra + crop and that
+  deposit, without location (where the field exit takes it out), the lot as origin (sourceType
+  HARVEST). Missing crop, hectares, yield or deposit: 400 HARVEST_DATA_REQUIRED.
+}

@@ -1,11 +1,14 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { ActivityStatus, ActivityType, Prisma, WithdrawalOrderType } from '@prisma/client';
+import { ActivityStatus, ActivityType, InOutDirection, Prisma, StockItemType, WithdrawalOrderType, WithdrawalState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PlannedChange, StockBusiness } from '../../stock/businessLogic/stock.business';
+import { stockKeyOf } from '../../stock/businessLogic/stock.rules';
 import { WithdrawalOrderBusiness } from '../../withdrawal-order/businessLogic/withdrawal-order.business';
 import { ActivityRepository, LockedActivityCycle } from '../activity.repository';
 import { CreateActivityDto, UpdateActivityDto } from '../dto/activity-input.dto';
 import { ActivityRow } from '../dto/activity.dto';
+import { ExecuteActivityDto, ExecutionSupplyDto } from '../dto/execute-activity.dto';
 import {
   LABOR_LABEL,
   OrderHeader,
@@ -16,7 +19,8 @@ import {
   orderItemsOf,
   sameOrder,
 } from './activity.rules';
-import { createData, day, headerOf, serviceRow, sowingRow, supplyRow, totalOf, vehicleRow } from './activity-data';
+import { createData, day, executionSupplyRow, headerOf, serviceRow, sowingRow, supplyRow, totalOf, vehicleRow } from './activity-data';
+import { assertExecutable, assertHarvestData, assertSuppliesWithDeposit, harvestKg, stockAmounts } from './execution.rules';
 import { CropCycleBusiness } from './crop-cycle.business';
 
 type Tx = Prisma.TransactionClient;
@@ -29,6 +33,17 @@ const ids = (values: (string | null | undefined)[]) => [...new Set(values.map((v
 
 /** Reason of the withdrawal order of a scheduled labor (as the legacy agenda wrote it). */
 export const ACTIVITY_ORDER_REASON = 'Reserva de stock';
+
+/** Movement type of the execution: the supplies' outflows and the harvest's income (`movement_types.name`, seed `mvt-labor`). */
+export const LABOR_MOVEMENT_TYPE = 'Labores';
+/** `stock_movements.sourceType` of the supplies used by an execution; `sourceId` is the execution id. */
+export const EXECUTION_SOURCE = 'ACTIVITY_EXECUTION';
+/** `stock_movements.sourceType` of the grain of a harvest; `sourceId` is the execution id. */
+export const HARVEST_SOURCE = 'HARVEST';
+const GRAIN_UNIT = 'kg';
+
+const num = (value: Prisma.Decimal | null) => (value === null ? null : value.toNumber());
+const pick = <T>(value: T | undefined, fallback: T) => (value !== undefined ? value : fallback);
 
 /**
  * Labors of a crop cycle (KAN-76). One row from the plan to the execution. Each write is one
@@ -44,6 +59,7 @@ export class ActivityBusiness {
     private readonly activities: ActivityRepository,
     private readonly cycles: CropCycleBusiness,
     private readonly orders: WithdrawalOrderBusiness,
+    private readonly stock: StockBusiness,
   ) {}
 
   async create(accountId: string, dto: CreateActivityDto): Promise<ActivityRow> {
@@ -116,6 +132,142 @@ export class ActivityBusiness {
         }
       }
       await this.activities.remove(id, tx);
+    });
+  }
+
+  /**
+   * Executes a SCHEDULED labor (KAN-76 phase 3), all or nothing in one transaction:
+   *   - the execution and its real lines (what does not come is taken from the labor as scheduled);
+   *   - the labor's withdrawal order COMPLETED, releasing what it still had reserved;
+   *   - a "Labores" outflow per supply of what the order had not withdrawn already from that place
+   *     (`sourceType` ACTIVITY_EXECUTION): the order's withdrawals already took their stock out;
+   *   - a HARVEST brings the grain in: yield × ha × 1000 kg in the cycle's campaign + zafra + crop and
+   *     the chosen deposit, the lot as origin (`sourceType` HARVEST);
+   *   - the labor EXECUTED.
+   * Without stock and without negative stock in the deposit, 409 INSUFFICIENT_STOCK and nothing is
+   * written. Lock order: labor → cycle → order → stock.
+   */
+  async execute(id: string, accountId: string | undefined, userId: string | null, dto: ExecuteActivityDto): Promise<ActivityRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await this.activities.lock(id, accountId, tx);
+      if (!locked) throw new NotFoundException(`Activity ${id} not found`);
+      assertExecutable(locked);
+      await this.openCycle(locked.cycleId, undefined, tx);
+      const activity = (await this.activities.findOne(id, undefined, tx)) as ActivityRow;
+      const context = await this.activities.executionContextOf(activity.cycleId, tx);
+
+      const hectares = pick(dto.hectares, num(activity.hectares));
+      const contractorId = pick(dto.contractorId, activity.contractorId);
+      const engineerId = pick(dto.engineerId, activity.engineerId);
+      const supplies: ExecutionSupplyDto[] =
+        dto.supplies ??
+        activity.supplies.map((l) => ({
+          inputId: l.inputId,
+          dosePerHa: l.dosePerHa.toNumber(),
+          totalQuantity: l.totalQuantity.toNumber(),
+          unitPrice: num(l.unitPrice),
+          depositId: l.depositId ?? '',
+          location: l.location,
+          lotNumber: l.lotNumber,
+        }));
+      const services =
+        dto.services ??
+        activity.services.map((l) => ({ ...l, units: l.units.toNumber(), unitPrice: l.unitPrice.toNumber() }));
+      const vehicles = dto.vehicles ?? activity.vehicles.map((l) => ({ vehicleId: l.vehicleId, hours: num(l.hours) }));
+
+      assertSuppliesWithDeposit(supplies);
+      assertHarvestData({ type: activity.type, cropId: context.cropId, hectares, harvestYield: dto.harvestYield, harvestDepositId: dto.harvestDepositId });
+      await this.assertReferences(locked.accountId, { contractorId, engineerId, supplies, services, vehicles } as UpdateActivityDto, tx);
+      const harvestDepositId = activity.type === ActivityType.HARVEST ? (dto.harvestDepositId ?? '').trim() : null;
+      if (harvestDepositId && !(await this.activities.depositsOf(locked.accountId, [harvestDepositId], tx)).length) {
+        throw invalidReference('El depósito de la cosecha');
+      }
+      const movementType = await this.activities.movementTypeByName(LABOR_MOVEMENT_TYPE, tx);
+      if (!movementType) throw invalidReference(`El tipo de movimiento "${LABOR_MOVEMENT_TYPE}"`);
+
+      // The order: what it already withdrew is not taken out again; the rest of its reservation is released.
+      const order = locked.withdrawalOrderId ? await this.orders.lockedOrder(tx, locked.accountId, locked.withdrawalOrderId) : null;
+      const date = day(dto.date) as Date;
+      if (order && order.state !== WithdrawalState.COMPLETED) await this.orders.completeWithin(tx, locked.accountId, order, userId, date);
+
+      const supplyRows = supplies.map((l, i) => executionSupplyRow(l, i, hectares));
+      const amounts = stockAmounts(supplyRows, order?.items ?? []);
+      const serviceRows = services.map(serviceRow);
+      const kg = activity.type === ActivityType.HARVEST ? harvestKg(dto.harvestYield, hectares) : null;
+      const execution = await this.activities.createExecution(
+        {
+          accountId: locked.accountId,
+          activityId: id,
+          date,
+          startTime: dto.startTime ? new Date(dto.startTime) : null,
+          endTime: dto.endTime ? new Date(dto.endTime) : null,
+          hectares,
+          contractorId: contractorId?.trim() || null,
+          engineerId: engineerId?.trim() || null,
+          comment: dto.comment?.trim() || null,
+          temperatureMin: dto.temperatureMin ?? null,
+          temperatureMax: dto.temperatureMax ?? null,
+          humidityMin: dto.humidityMin ?? null,
+          humidityMax: dto.humidityMax ?? null,
+          windMin: dto.windMin ?? null,
+          windMax: dto.windMax ?? null,
+          harvestYield: kg ? (dto.harvestYield ?? null) : null,
+          harvestMoisture: kg ? (dto.harvestMoisture ?? null) : null,
+          harvestKg: kg,
+          harvestDepositId,
+          totalCost: totalOf([...supplyRows, ...serviceRows]),
+          quick: dto.quick ?? false,
+          userId,
+          supplies: { create: supplyRows.map((row, i) => ({ ...row, stockAmount: amounts[i] })) },
+          services: { create: serviceRows },
+          vehicles: { create: vehicles.map(vehicleRow) },
+        },
+        tx,
+      );
+
+      const origin = { fieldId: context.lot.fieldId, lotId: context.lotId };
+      const units = new Map(
+        (await this.activities.inputUnitsOf([...new Set(supplyRows.map((r) => r.inputId))], tx)).map((i) => [i.id, i.unitMeasurement]),
+      );
+      const outflows: PlannedChange[] = [];
+      for (const [i, row] of supplyRows.entries()) {
+        if (!amounts[i].gt(0)) continue;
+        const place = { inputId: row.inputId, depositId: row.depositId, location: row.location ?? '', nroLot: row.lotNumber ?? '' };
+        outflows.push({
+          key: await this.orders.stockKeyFor(locked.accountId, context.campaignId, place, tx),
+          direction: InOutDirection.OUT,
+          amount: amounts[i].toNumber(),
+          unitMeasurement: units.get(row.inputId) ?? undefined,
+          ...origin,
+        });
+      }
+      const label = LABOR_LABEL[activity.type];
+      if (outflows.length) {
+        await this.stock.moveWithin(tx, locked.accountId, userId, outflows, {
+          movementTypeId: movementType.id,
+          operationDate: dto.date,
+          detail: `Ejecución de ${label} del ${dto.date}`,
+          sourceType: EXECUTION_SOURCE,
+          sourceId: execution.id,
+        });
+      }
+      if (kg && harvestDepositId && context.cropId) {
+        const key = stockKeyOf({
+          itemType: StockItemType.CROP,
+          cropId: context.cropId,
+          campaignId: context.campaignId,
+          zafra: context.zafra,
+          depositId: harvestDepositId,
+        });
+        await this.stock.moveWithin(tx, locked.accountId, userId, [{ key, direction: InOutDirection.IN, amount: kg.toNumber(), unitMeasurement: GRAIN_UNIT, ...origin }], {
+          movementTypeId: movementType.id,
+          operationDate: dto.date,
+          detail: `Ingreso de cosecha del ${dto.date}`,
+          sourceType: HARVEST_SOURCE,
+          sourceId: execution.id,
+        });
+      }
+      return this.activities.update(id, { status: ActivityStatus.EXECUTED }, tx);
     });
   }
 
