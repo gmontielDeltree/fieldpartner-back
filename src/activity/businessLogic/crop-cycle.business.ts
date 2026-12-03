@@ -271,7 +271,7 @@ export class CropCycleBusiness {
       tx,
     );
     for (const activity of cycle.activities) {
-      await this.activities.create(createData(accountId, created.id, copyBody(toActivityDto(activity), scale, hectares)), tx);
+      await this.activities.create({ ...createData(accountId, created.id, copyBody(toActivityDto(activity), scale, hectares)), inPlan: true }, tx);
     }
     return cycle.activities.length;
   }

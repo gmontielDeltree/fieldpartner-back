@@ -11,6 +11,7 @@ export const ACTIVITY_SELECT = {
   cycle: { select: { campaignId: true, zafra: true, lotId: true, cropId: true, lot: { select: { fieldId: true } } } },
   type: true,
   status: true,
+  inPlan: true,
   date: true,
   hectares: true,
   contractorId: true,

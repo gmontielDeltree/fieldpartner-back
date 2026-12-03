@@ -53,8 +53,10 @@ export class ActivityBusiness {
       const cycle = await this.openCycle(cycleId, accountId, tx);
       assertSingleHarvest(dto.type, await this.activities.othersOfCycle(cycle.id, null, tx));
       await this.assertReferences(accountId, dto, tx);
+      const status = dto.status ?? ActivityStatus.PLANNED;
+      // Born PLANNED = annual planning: part of the plan for good (scheduling it later keeps it there).
       const created = await this.activities.create(
-        { ...createData(accountId, cycle.id, dto), status: dto.status ?? ActivityStatus.PLANNED },
+        { ...createData(accountId, cycle.id, dto), status, inPlan: status === ActivityStatus.PLANNED },
         tx,
       );
       return this.syncReservation(accountId, created, null, tx);

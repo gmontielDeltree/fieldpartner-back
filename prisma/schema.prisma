@@ -1871,6 +1871,9 @@ model Activity {
   cycle                 CropCycle        @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   type                  ActivityType
   status                ActivityStatus   @default(PLANNED)
+  /// Part of the annual plan (born PLANNED or copied from a plan). The plan screens and the planned side of
+  /// Real vs Planificado read only these; deleting one from the lot agenda returns it to PLANNED.
+  inPlan                Boolean          @default(false)
   date                  DateTime         @db.Date
   hectares              Decimal?         @db.Decimal(18, 4)
   contractorId          String?

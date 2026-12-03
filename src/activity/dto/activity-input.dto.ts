@@ -156,4 +156,9 @@ export class ActivityQueryDto extends AccountScopeQueryDto {
   @IsOptional()
   @IsEnum(ActivityStatus)
   status?: ActivityStatus;
+
+  /** `true`: only the annual plan's labors; `false`: only those added in the lot agenda. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  inPlan?: 'true' | 'false';
 }

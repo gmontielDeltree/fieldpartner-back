@@ -1187,6 +1187,7 @@ DIVIDE DIVIDE
     String id "🗝️"
     ActivityType type 
     ActivityStatus status 
+    Boolean inPlan 
     DateTime date 
     Decimal hectares "❓"
     String comment "❓"
