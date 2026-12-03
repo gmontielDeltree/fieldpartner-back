@@ -64,7 +64,7 @@ describe('ActivityBusiness.execute (KAN-76 phase 3)', () => {
       stockKeyFor: jest.fn(async (_acc, campaignId, place) => ({ ...place, campaignId, itemType: StockItemType.SUPPLY })),
     };
     stock = { moveWithin: jest.fn() };
-    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, {} as any, orders as any, stock as any);
+    business = new ActivityBusiness({ $transaction: jest.fn((fn) => fn(tx)) } as any, repo as any, {} as any, orders as any, stock as any, {} as any);
   });
 
   const created = () => repo.createExecution.mock.calls[0][0];

@@ -337,6 +337,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   depósito (400 `HARVEST_DATA_REQUIRED`). Sin stock y sin negativo, 409 `INSUFFICIENT_STOCK` y no queda nada. No se
   edita ni se deshace (un error se corrige con un ajuste de stock). La labor trae su `execution` en la respuesta.
   Orden de bloqueo: labor → ciclo → orden → stock.
+  **Orden de trabajo impresa (fase 5):** `POST /activities/:id/work-order` le da número una sola vez (`workOrderNumber`,
+  `workOrderIssuedAt` en la labor, con la labor bloqueada): el de su orden de retiro o el próximo `WORK_ORDER` de la cuenta;
+  las reimpresiones lo conservan. Vale en cualquier estado y con la campaña cerrada (es solo un número de documento).
   **Recorridas y análisis de suelo (fase 4):** módulos `src/field-note/` (`/field-notes`, `?lotId=&fieldId=&campaignId=&from=&to=`) y
   `src/soil-analysis/` (`/soil-analyses`, `?lotId=&fieldId=&campaignId=`); antes `actividad:` con `tipo` `nota` / `analisis_suelo`.
   La recorrida (`field_notes`: lote, campaña opcional, fecha, nombre, próxima visita) tiene sus puntos de inspección en

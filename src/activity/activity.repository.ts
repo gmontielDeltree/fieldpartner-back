@@ -15,6 +15,7 @@ export interface LockedActivity {
   type: ActivityType;
   hectares: Prisma.Decimal | null;
   withdrawalOrderId: string | null;
+  workOrderNumber: number | null;
 }
 
 /** The cycle of a labor, locked, with its campaign. */
@@ -56,7 +57,7 @@ export class ActivityRepository {
 
   async lock(id: string, accountId: string | undefined, db: Db): Promise<LockedActivity | null> {
     const rows = await db.$queryRaw<LockedActivity[]>`
-      SELECT id, "accountId", "cycleId", status, type, hectares, "withdrawalOrderId"
+      SELECT id, "accountId", "cycleId", status, type, hectares, "withdrawalOrderId", "workOrderNumber"
       FROM activities
       WHERE id = ${id} ${accountId ? Prisma.sql`AND "accountId" = ${accountId}` : Prisma.empty}
       FOR UPDATE`;
@@ -97,6 +98,10 @@ export class ActivityRepository {
       where: { id: cycleId },
       select: { campaignId: true, zafra: true, cropId: true, lotId: true, lot: { select: { fieldId: true } } },
     });
+  }
+
+  orderNumberOf(id: string, db: Db): Promise<{ orderNumber: number } | null> {
+    return db.withdrawalOrder.findUnique({ where: { id }, select: { orderNumber: true } });
   }
 
   /** Unit of each input (the stock movements carry it). */

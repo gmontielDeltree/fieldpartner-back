@@ -113,6 +113,13 @@ export class ActivityController {
     return this.service.execute(id, dto, req.caller);
   }
 
+  /** Numbers its printed work order once (reprints keep the number). */
+  @Post(':id/work-order')
+  @HttpCode(HttpStatus.OK)
+  stampWorkOrder(@Param('id') id: string, @Req() req: CallerRequest) {
+    return this.service.stampWorkOrder(id, req.caller);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string, @Req() req: CallerRequest) {

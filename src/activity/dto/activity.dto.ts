@@ -85,6 +85,9 @@ export const ACTIVITY_SELECT = {
   totalCost: true,
   /** SCHEDULED: the withdrawal order that reserves the supplies. */
   withdrawalOrder: { select: { id: true, orderNumber: true, state: true } },
+  /** Its printed work order (once numbered, reprints keep the number). */
+  workOrderNumber: true,
+  workOrderIssuedAt: true,
   createdAt: true,
   updatedAt: true,
   sowing: {
@@ -176,7 +179,7 @@ export type ActivityDto = Plain<Omit<ActivityRow, Lines>> & {
 };
 
 export const toActivityDto = ({ cycle, sowing, supplies, services, vehicles, withdrawalOrder, execution, createdAt, updatedAt, ...row }: ActivityRow): ActivityDto => ({
-  ...plain(row),
+  ...plain(row, ['workOrderIssuedAt']),
   campaignId: cycle.campaignId,
   zafra: cycle.zafra,
   lotId: cycle.lotId,

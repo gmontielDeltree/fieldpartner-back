@@ -1916,6 +1916,9 @@ model Activity {
   /// SCHEDULED: the withdrawal order that reserves its supplies (one per labor, one line per supply).
   withdrawalOrderId     String?          @unique
   withdrawalOrder       WithdrawalOrder? @relation(fields: [withdrawalOrderId], references: [id], onDelete: SetNull)
+  /// Number of its printed work order (the withdrawal order's or the next WORK_ORDER), given once.
+  workOrderNumber       Int?
+  workOrderIssuedAt     DateTime?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 

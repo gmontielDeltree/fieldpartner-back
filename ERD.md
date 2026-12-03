@@ -1210,6 +1210,8 @@ AUDIO AUDIO
     Decimal windMin "❓"
     Decimal windMax "❓"
     Decimal totalCost 
+    Int workOrderNumber "❓"
+    DateTime workOrderIssuedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
