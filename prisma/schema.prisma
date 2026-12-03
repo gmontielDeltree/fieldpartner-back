@@ -438,38 +438,40 @@ model Account {
   createdAt                DateTime        @default(now())
   updatedAt                DateTime        @updatedAt
 
-  licences            Licence[]
-  companies           Company[]
-  corporateContracts  CorporateContract[]
-  zones               Zone[]
-  deposits            Deposit[]
-  fields              Field[]
-  lotLayouts          LotLayout[]
-  campaigns           Campaign[]
-  vehicles            Vehicle[]
-  vehicleTypes        VehicleType[]
-  costExpenses        CostExpense[]
-  inputs              Input[]
-  stocks              Stock[]
-  stockMovements      StockMovement[]
-  cropBalances        CropBalance[]
-  exitFields          ExitField[]
-  withdrawalOrders    WithdrawalOrder[]
-  numerators          Numerator[]
-  originDestinations  OriginDestination[]
-  socialEntities      SocialEntity[]
-  laborServices       LaborService[]
-  purchaseOrders      PurchaseOrder[]
-  productiveUnits     ProductiveUnit[]
-  contractSaleCereals ContractSaleCereal[]
-  transportDocuments  TransportDocument[]
-  certificateDeposits CertificateDeposit[]
-  campaignExpenses    CampaignExpense[]
-  cropCycles          CropCycle[]
-  activities          Activity[]
-  activityExecutions  ActivityExecution[]
-  fieldNotes          FieldNote[]
-  soilAnalyses        SoilAnalysis[]
+  licences              Licence[]
+  companies             Company[]
+  corporateContracts    CorporateContract[]
+  zones                 Zone[]
+  deposits              Deposit[]
+  fields                Field[]
+  lotLayouts            LotLayout[]
+  campaigns             Campaign[]
+  vehicles              Vehicle[]
+  vehicleTypes          VehicleType[]
+  costExpenses          CostExpense[]
+  inputs                Input[]
+  stocks                Stock[]
+  stockMovements        StockMovement[]
+  cropBalances          CropBalance[]
+  exitFields            ExitField[]
+  withdrawalOrders      WithdrawalOrder[]
+  numerators            Numerator[]
+  originDestinations    OriginDestination[]
+  socialEntities        SocialEntity[]
+  laborServices         LaborService[]
+  purchaseOrders        PurchaseOrder[]
+  productiveUnits       ProductiveUnit[]
+  contractSaleCereals   ContractSaleCereal[]
+  transportDocuments    TransportDocument[]
+  certificateDeposits   CertificateDeposit[]
+  campaignExpenses      CampaignExpense[]
+  cropCycles            CropCycle[]
+  activities            Activity[]
+  activityExecutions    ActivityExecution[]
+  fieldNotes            FieldNote[]
+  soilAnalyses          SoilAnalysis[]
+  licenceSeats          LicenceSeat[]
+  cooperativeCategories CooperativeCategory[]
 
   @@map("accounts")
 }
@@ -490,8 +492,73 @@ model Licence {
   updatedAt             DateTime      @updatedAt
 
   users User[]
+  seats LicenceSeat[]
 
   @@map("licences")
+}
+
+// ─── Licenciador (licence_front): seats of a Cat B/C licence ────────────────
+
+enum LicenceSeatStatus {
+  ASSIGNED
+  RELEASED
+}
+
+/// A seat of a Cat B/C licence (CouchDB: licences-use). The licence has `amountLicencesAllowed`
+/// seats numbered 1..N; a seat without a row (or RELEASED) is available. Assigning one stores the
+/// licensee (the cooperative/company that receives it), its zone and category, and creates the
+/// licensee's administrator user. Releasing it deactivates that user and clears the licensee.
+model LicenceSeat {
+  id                    String               @id @default(uuid())
+  accountId             String
+  account               Account              @relation(fields: [accountId], references: [id])
+  licenceId             String
+  licence               Licence              @relation(fields: [licenceId], references: [id])
+  seatNumber            Int
+  status                LicenceSeatStatus    @default(ASSIGNED)
+  adminUserId           String?              @unique
+  adminUser             User?                @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  zoneId                String?
+  zone                  Zone?                @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  cooperativeCategoryId String?
+  cooperativeCategory   CooperativeCategory? @relation(fields: [cooperativeCategoryId], references: [id], onDelete: Restrict)
+  fantasyName           String?
+  socialReason          String?
+  tributaryCode         String?
+  phone                 String?
+  address               String?
+  locality              String?
+  province              String?
+  zipCode               String?
+  secondaryContact      String?
+  website               String?
+  observation           String?
+  assignedAt            DateTime?
+  releasedAt            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@unique([licenceId, seatNumber])
+  @@index([accountId])
+  @@index([zoneId])
+  @@index([cooperativeCategoryId])
+  @@map("licence_seats")
+}
+
+/// Licensee categories of a Cat B/C account (CouchDB: categ-cooperat). Code unique per account.
+model CooperativeCategory {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  licenceSeats LicenceSeat[]
+
+  @@unique([accountId, code])
+  @@map("cooperative_categories")
 }
 
 model User {
@@ -519,6 +586,7 @@ model User {
   executions      ActivityExecution[]
   fieldNotes      FieldNote[]
   soilAnalyses    SoilAnalysis[]
+  licenceSeat     LicenceSeat?
 
   @@map("users")
 }
@@ -693,7 +761,8 @@ model Zone {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  campaigns Campaign[]
+  campaigns    Campaign[]
+  licenceSeats LicenceSeat[]
 
   @@map("zones")
 }

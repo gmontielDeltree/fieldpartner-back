@@ -36,6 +36,10 @@ export enum BusinessErrorCode {
   // ── Licence ───────────────────────────────────────────────────────────────
   LICENCE_EXPIRED            = 'LICENCE_EXPIRED',
   LICENCE_LIMIT_EXCEEDED     = 'LICENCE_LIMIT_EXCEEDED',
+  /** Licenciador: releasing a seat that is not assigned. */
+  LICENCE_SEAT_NOT_ASSIGNED  = 'LICENCE_SEAT_NOT_ASSIGNED',
+  /** Licenciador: the seat changed while it was being assigned (another assignment won). */
+  LICENCE_SEAT_CHANGED       = 'LICENCE_SEAT_CHANGED',
 
   // ── Fields / lots (KAN-65) ────────────────────────────────────────────────
   GEOMETRY_INVALID           = 'GEOMETRY_INVALID',

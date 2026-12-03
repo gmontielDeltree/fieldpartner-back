@@ -147,6 +147,22 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   login vuelve a ocupar un lugar con el control de cupo. Solo desde `INACTIVE` (`SUSPENDED` y
   `CANCELLED` → 409 `INVALID_USER_STATE`). Cognito va primero; si falla la base, se revierte.
 
+### Licenciador (`licence_front`)
+
+- Lo usan solo los `ADMIN` de cuentas Cat B/C (`CHANNEL_ALLOWED_ROLES`; en el legacy entraban solo los
+  `licence-admin-users`). `/licence-seats` (`GET`, `GET|PUT /:seatNumber`, `POST /:seatNumber/release`) son los
+  lugares de la licencia de la cuenta (antes `licences-use` y `/licence-usage`): `GENERAL_ADMIN` o `ADMIN`,
+  canales `licence_front` y `backoffice`, cuenta por `resolveTargetAccount`. La licencia es la `ACTIVE` de la
+  cuenta (o la más reciente) y tiene `amountLicencesAllowed` lugares 1..N; un lugar sin fila o `RELEASED` está
+  disponible. Asignar (licencia vigente, si no 409 `LICENCE_EXPIRED`) guarda el licenciado, la zona (`/zones`) y la
+  categoría (`/cooperative-categories`, código único por cuenta) de la misma cuenta, y crea el administrador del
+  licenciado: AdminCreateUser con contraseña temporal + usuario `USER` `PENDING` de la licencia con todos los
+  menús (compensa en Cognito si falla la base). Mismo email = se conserva; otro email = el anterior queda
+  `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado. Las escrituras
+  bloquean la licencia (`FOR UPDATE`); deshabilitar en Cognito al reemplazado/liberado va después del commit y es
+  best-effort (la base ya lo bloquea). **Pendiente de negocio:** ese usuario hoy no entra a ningún front
+  (`fieldpartner_front` solo acepta Cat A); falta decidir si el licenciado es una cuenta Cat A propia.
+
 ## 3. Prisma
 
 - `schema.prisma` es la fuente de verdad. Cambio de schema → migración nueva en

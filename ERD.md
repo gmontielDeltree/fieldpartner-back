@@ -170,6 +170,13 @@ INACTIVE INACTIVE
     
 
 
+        LicenceSeatStatus {
+            ASSIGNED ASSIGNED
+RELEASED RELEASED
+        }
+    
+
+
         TransportDocumentStatus {
             GENERATED GENERATED
 ISSUED ISSUED
@@ -420,6 +427,37 @@ AUDIO AUDIO
     LicenceStatus status 
     DateTime startDate 
     DateTime endDate 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "licence_seats" {
+    String id "🗝️"
+    Int seatNumber 
+    LicenceSeatStatus status 
+    String fantasyName "❓"
+    String socialReason "❓"
+    String tributaryCode "❓"
+    String phone "❓"
+    String address "❓"
+    String locality "❓"
+    String province "❓"
+    String zipCode "❓"
+    String secondaryContact "❓"
+    String website "❓"
+    String observation "❓"
+    DateTime assignedAt "❓"
+    DateTime releasedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "cooperative_categories" {
+    String id "🗝️"
+    String code 
+    String description 
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -1394,6 +1432,13 @@ AUDIO AUDIO
     "licences" }o--|| "accounts" : "account"
     "licences" }o--|| "licence_types" : "licenceType"
     "licences" |o--|| "LicenceStatus" : "enum:status"
+    "licence_seats" }o--|| "accounts" : "account"
+    "licence_seats" }o--|| "licences" : "licence"
+    "licence_seats" |o--|| "LicenceSeatStatus" : "enum:status"
+    "licence_seats" |o--|o "users" : "adminUser"
+    "licence_seats" }o--|o "zones" : "zone"
+    "licence_seats" }o--|o "cooperative_categories" : "cooperativeCategory"
+    "cooperative_categories" }o--|| "accounts" : "account"
     "users" }o--|| "licences" : "licence"
     "users" |o--|| "UserState" : "enum:state"
     "users" |o--|o "UserRole" : "enum:role"
