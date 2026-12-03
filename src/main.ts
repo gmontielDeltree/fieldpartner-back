@@ -15,6 +15,19 @@ async function bootstrap() {
   // Security headers
   app.use(helmet());
 
+  // Behind the deploy proxy every request comes from the proxy's IP: without this the
+  // throttler (100 req/min per IP) would count all users together. TRUST_PROXY is the
+  // number of proxies in front (Express 'trust proxy'); unset → not trusted (local dev).
+  const trustProxy = process.env.TRUST_PROXY?.trim();
+  if (trustProxy) {
+    app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+  }
+
+  // Optional path prefix (e.g. API_PREFIX=api) for a proxy that publishes the back under a
+  // path and does not strip it. Unset → routes at the root, as in local dev.
+  const apiPrefix = process.env.API_PREFIX?.trim().replace(/^\/+|\/+$/g, '');
+  if (apiPrefix) app.setGlobalPrefix(apiPrefix);
+
   // CORS — explicit allow-list of origins; never reflect arbitrary origins with credentials.
   // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers.
   const corsOrigins = (
