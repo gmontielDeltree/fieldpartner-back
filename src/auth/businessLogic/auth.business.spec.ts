@@ -175,6 +175,21 @@ describe('AuthBusiness (KAN-66)', () => {
       });
     });
 
+    it.each(['PENDING', 'INACTIVE', 'SUSPENDED', 'CANCELLED'])('rejects a %s account (403 ACCOUNT_INACTIVE), without activating the user', async (status) => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', account: { status } }));
+      expect(await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).toEqual({
+        code: 'ACCOUNT_INACTIVE',
+        status: 403,
+      });
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+    });
+
+    it.each(['INACTIVE', 'EXPIRED'])('fieldpartner_front rejects a %s licence and the PENDING user stays PENDING', async (status) => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', licence: { status } }));
+      expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).code).toBe('LICENCE_EXPIRED');
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+    });
+
     it('rejects an account that is not ACTIVE', async () => {
       repo.findLoginUser.mockResolvedValue(loginUser({ account: { status: 'SUSPENDED' } }));
       expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).code).toBe(
