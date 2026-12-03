@@ -28,6 +28,8 @@ export const ACTIVITY_SELECT = {
   windMin: true,
   windMax: true,
   totalCost: true,
+  /** SCHEDULED: the withdrawal order that reserves the supplies. */
+  withdrawalOrder: { select: { id: true, orderNumber: true, state: true } },
   createdAt: true,
   updatedAt: true,
   sowing: {
@@ -75,7 +77,7 @@ export const ACTIVITY_SELECT = {
 
 export type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>;
 
-type Lines = 'cycle' | 'sowing' | 'supplies' | 'services' | 'vehicles' | 'createdAt' | 'updatedAt';
+type Lines = 'cycle' | 'sowing' | 'supplies' | 'services' | 'vehicles' | 'withdrawalOrder' | 'createdAt' | 'updatedAt';
 
 export type ActivityDto = Plain<Omit<ActivityRow, Lines>> & {
   /** The cycle's keys (the screens filter by them). */
@@ -84,6 +86,7 @@ export type ActivityDto = Plain<Omit<ActivityRow, Lines>> & {
   lotId: string;
   fieldId: string;
   cropId: string | null;
+  withdrawalOrder: ActivityRow['withdrawalOrder'];
   createdAt: Date;
   updatedAt: Date;
   sowing: Plain<NonNullable<ActivityRow['sowing']>> | null;
@@ -92,13 +95,14 @@ export type ActivityDto = Plain<Omit<ActivityRow, Lines>> & {
   vehicles: Plain<ActivityRow['vehicles'][number]>[];
 };
 
-export const toActivityDto = ({ cycle, sowing, supplies, services, vehicles, createdAt, updatedAt, ...row }: ActivityRow): ActivityDto => ({
+export const toActivityDto = ({ cycle, sowing, supplies, services, vehicles, withdrawalOrder, createdAt, updatedAt, ...row }: ActivityRow): ActivityDto => ({
   ...plain(row),
   campaignId: cycle.campaignId,
   zafra: cycle.zafra,
   lotId: cycle.lotId,
   fieldId: cycle.lot.fieldId,
   cropId: cycle.cropId,
+  withdrawalOrder,
   createdAt,
   updatedAt,
   sowing: sowing ? plain(sowing) : null,

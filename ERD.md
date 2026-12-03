@@ -1409,6 +1409,7 @@ DIVIDE DIVIDE
     "activities" |o--|| "ActivityStatus" : "enum:status"
     "activities" }o--|o "social_entities" : "contractor"
     "activities" }o--|o "social_entities" : "engineer"
+    "activities" |o--|o "withdrawal_orders" : "withdrawalOrder"
     "activity_sowing_details" |o--|| "activities" : "activity"
     "activity_supplies" }o--|| "activities" : "activity"
     "activity_supplies" }o--|| "inputs" : "input"

@@ -14,6 +14,7 @@ export interface LockedActivity {
   status: ActivityStatus;
   type: ActivityType;
   hectares: Prisma.Decimal | null;
+  withdrawalOrderId: string | null;
 }
 
 /** The cycle of a labor, locked, with its campaign. */
@@ -34,8 +35,12 @@ export class ActivityRepository {
         accountId,
         ...(filter.cycleId && { cycleId: filter.cycleId }),
         ...(filter.status && { status: filter.status }),
-        ...((filter.campaignId || filter.lotId) && {
-          cycle: { ...(filter.campaignId && { campaignId: filter.campaignId }), ...(filter.lotId && { lotId: filter.lotId }) },
+        ...((filter.campaignId || filter.lotId || filter.fieldId) && {
+          cycle: {
+            ...(filter.campaignId && { campaignId: filter.campaignId }),
+            ...(filter.lotId && { lotId: filter.lotId }),
+            ...(filter.fieldId && { lot: { fieldId: filter.fieldId } }),
+          },
         }),
       },
       select: ACTIVITY_SELECT,
@@ -50,7 +55,7 @@ export class ActivityRepository {
 
   async lock(id: string, accountId: string | undefined, db: Db): Promise<LockedActivity | null> {
     const rows = await db.$queryRaw<LockedActivity[]>`
-      SELECT id, "accountId", "cycleId", status, type, hectares
+      SELECT id, "accountId", "cycleId", status, type, hectares, "withdrawalOrderId"
       FROM activities
       WHERE id = ${id} ${accountId ? Prisma.sql`AND "accountId" = ${accountId}` : Prisma.empty}
       FOR UPDATE`;
@@ -74,6 +79,14 @@ export class ActivityRepository {
     return db.activity.findMany({
       where: { cycleId, ...(excludeId && { id: { not: excludeId } }) },
       select: { type: true },
+    });
+  }
+
+  /** What the withdrawal order of a scheduled labor copies from its cycle. */
+  orderContextOf(cycleId: string, db: Db) {
+    return db.cropCycle.findUniqueOrThrow({
+      where: { id: cycleId },
+      select: { campaignId: true, zafra: true, crop: { select: { id: true, descriptionES: true, descriptionPT: true, descriptionEN: true } }, lot: { select: { field: { select: { name: true } } } } },
     });
   }
 

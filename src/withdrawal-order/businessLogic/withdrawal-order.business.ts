@@ -51,7 +51,12 @@ export class WithdrawalOrderBusiness {
     private readonly stocks: StockRepository,
   ) {}
 
-  async create(accountId: string, dto: CreateWithdrawalOrderDto): Promise<WithdrawalOrderRow> {
+  create(accountId: string, dto: CreateWithdrawalOrderDto): Promise<WithdrawalOrderRow> {
+    return this.prisma.$transaction((tx) => this.createWithin(tx, accountId, dto));
+  }
+
+  /** Same as `create`, inside the caller's transaction (a scheduled labor, KAN-76). */
+  async createWithin(tx: Tx, accountId: string, dto: CreateWithdrawalOrderDto): Promise<WithdrawalOrderRow> {
     const campaignId = ref(dto.campaignId);
     const items = dto.items.map((item) => {
       const row = {
@@ -66,40 +71,38 @@ export class WithdrawalOrderBusiness {
       return row;
     });
 
-    return this.prisma.$transaction(async (tx) => {
-      await this.assertReferences(accountId, dto, tx);
-      const orderNumber = await this.numerators.takeNext(accountId, NumeratorType.CLIENT, tx);
-      const created = await this.orders.create(
-        {
-          accountId,
-          orderNumber,
-          orderType: dto.orderType,
-          state: stateOf(items),
-          campaignId,
-          withdrawId: ref(dto.withdrawId),
-          contractorId: ref(dto.contractorId),
-          fieldName: ref(dto.fieldName),
-          reason: ref(dto.reason),
-          unitMeasurement: ref(dto.unitMeasurement),
-          zafra: ref(dto.zafra),
-          cropData: (dto.cropData ?? Prisma.DbNull) as Prisma.InputJsonValue,
-          labor: ref(dto.labor),
-          laborNro: ref(dto.laborNro),
-          creationDate: dto.creationDate ? new Date(dto.creationDate) : today(),
-          items: { create: items },
-        },
-        tx,
-      );
+    await this.assertReferences(accountId, dto, tx);
+    const orderNumber = await this.numerators.takeNext(accountId, NumeratorType.CLIENT, tx);
+    const created = await this.orders.create(
+      {
+        accountId,
+        orderNumber,
+        orderType: dto.orderType,
+        state: stateOf(items),
+        campaignId,
+        withdrawId: ref(dto.withdrawId),
+        contractorId: ref(dto.contractorId),
+        fieldName: ref(dto.fieldName),
+        reason: ref(dto.reason),
+        unitMeasurement: ref(dto.unitMeasurement),
+        zafra: ref(dto.zafra),
+        cropData: (dto.cropData ?? Prisma.DbNull) as Prisma.InputJsonValue,
+        labor: ref(dto.labor),
+        laborNro: ref(dto.laborNro),
+        creationDate: dto.creationDate ? new Date(dto.creationDate) : today(),
+        items: { create: items },
+      },
+      tx,
+    );
 
-      const reservations: { key: StockKey; delta: number }[] = [];
-      for (const item of items) {
-        const pending = pendingOf(item);
-        if (pending.isZero()) continue;
-        reservations.push({ key: await this.stockKeyFor(accountId, campaignId, item, tx), delta: pending.toNumber() });
-      }
-      if (reservations.length) await this.stock.reserveWithin(tx, accountId, reservations);
-      return created;
-    });
+    const reservations: { key: StockKey; delta: number }[] = [];
+    for (const item of items) {
+      const pending = pendingOf(item);
+      if (pending.isZero()) continue;
+      reservations.push({ key: await this.stockKeyFor(accountId, campaignId, item, tx), delta: pending.toNumber() });
+    }
+    if (reservations.length) await this.stock.reserveWithin(tx, accountId, reservations);
+    return created;
   }
 
   /** `orderId` already scoped to the caller's account by the service. */
@@ -165,20 +168,29 @@ export class WithdrawalOrderBusiness {
 
   /** Releases what each line still had reserved and deletes the order. */
   remove(orderId: string, accountId: string): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction(async (tx) => {
-      await this.orders.lockOrder(orderId, tx);
-      const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
-      const releases: { key: StockKey; delta: number }[] = [];
-      for (const item of order.items) {
-        const pending = pendingOf(item);
-        if (pending.isZero()) continue;
-        // Without a balance row there is nothing reserved to release.
-        const key = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId: order.campaignId }, tx);
-        if (key) releases.push({ key, delta: -pending.toNumber() });
-      }
-      if (releases.length) await this.stock.reserveWithin(tx, accountId, releases);
-      return this.orders.delete(order.id, tx);
-    });
+    return this.prisma.$transaction((tx) => this.removeWithin(tx, accountId, orderId));
+  }
+
+  /** Same as `remove`, inside the caller's transaction (a scheduled labor, KAN-76). */
+  async removeWithin(tx: Tx, accountId: string, orderId: string): Promise<WithdrawalOrderRow> {
+    await this.orders.lockOrder(orderId, tx);
+    const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
+    const releases: { key: StockKey; delta: number }[] = [];
+    for (const item of order.items) {
+      const pending = pendingOf(item);
+      if (pending.isZero()) continue;
+      // Without a balance row there is nothing reserved to release.
+      const key = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId: order.campaignId }, tx);
+      if (key) releases.push({ key, delta: -pending.toNumber() });
+    }
+    if (releases.length) await this.stock.reserveWithin(tx, accountId, releases);
+    return this.orders.delete(order.id, tx);
+  }
+
+  /** An order locked (`FOR UPDATE`) with its lines; null when it no longer exists. */
+  async lockedOrder(tx: Tx, accountId: string, orderId: string): Promise<WithdrawalOrderRow | null> {
+    await this.orders.lockOrder(orderId, tx);
+    return this.orders.findOne(orderId, accountId, tx);
   }
 
   // ── internals ─────────────────────────────────────────────────────────────

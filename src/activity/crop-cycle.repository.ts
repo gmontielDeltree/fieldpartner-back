@@ -126,6 +126,15 @@ export class CropCycleRepository {
     });
   }
 
+  /** The cycles of a lot in a campaign with this zafra and crop (oldest first). */
+  cyclesByKey(accountId: string, key: { campaignId: string; lotId: string; zafra: string; cropId: string | null }, db: Db) {
+    return db.cropCycle.findMany({
+      where: { accountId, campaignId: key.campaignId, lotId: key.lotId, zafra: key.zafra, cropId: key.cropId },
+      select: { id: true, startDate: true, endDate: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   activitiesOf(cycleId: string, db: Db) {
     return db.activity.findMany({ where: { cycleId }, select: { id: true, status: true, type: true } });
   }

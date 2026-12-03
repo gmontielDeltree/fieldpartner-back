@@ -1,14 +1,18 @@
-import { ActivityStatus, ActivityType, CampaignState } from '@prisma/client';
+import { ActivityStatus, ActivityType, CampaignState, Prisma } from '@prisma/client';
 import {
   assertCampaignOpen,
   assertCycleDeletable,
   assertNoOverlap,
   assertNotExecuted,
+  assertOrderUntouched,
   assertRange,
   assertSingleHarvest,
   cycleZafra,
   lotHectares,
+  orderItemsOf,
+  pickCycle,
   rangesOverlap,
+  sameOrder,
   scaleOf,
   serviceCost,
   supplyAmounts,
@@ -74,5 +78,47 @@ describe('activity rules (KAN-76)', () => {
     expect(lotHectares({ declaredHectares: null, hectares: 31.2 })).toBe(31.2);
     expect(scaleOf(40, 20)).toBe(0.5);
     expect(scaleOf(0, 20)).toBe(1);
+  });
+});
+
+describe('reservation of a scheduled labor (KAN-76 phase 2)', () => {
+  const s = (over: Record<string, unknown> = {}) => ({ inputId: 'in-1', depositId: 'dep-1', location: null, lotNumber: null, totalQuantity: 10, ...over });
+
+  it('orderItemsOf: one line per input + deposit + location + lot; repeated add up; no deposit or no quantity, nothing', () => {
+    expect(
+      orderItemsOf([s(), s({ totalQuantity: 2.5 }), s({ location: 'A' }), s({ depositId: null }), s({ totalQuantity: 0 }), s({ inputId: 'in-2', lotNumber: 'L1' })]),
+    ).toEqual([
+      { inputId: 'in-1', depositId: 'dep-1', location: '', nroLot: '', originalAmount: 12.5 },
+      { inputId: 'in-1', depositId: 'dep-1', location: 'A', nroLot: '', originalAmount: 10 },
+      { inputId: 'in-2', depositId: 'dep-1', location: '', nroLot: 'L1', originalAmount: 10 },
+    ]);
+  });
+
+  it('sameOrder: header (campaign, zafra, contractor) and the lines as a set with their amounts', () => {
+    const items = orderItemsOf([s(), s({ inputId: 'in-2' })]);
+    const header = { campaignId: 'c1', zafra: null, contractorId: 'se-1' };
+    const order = { ...header, zafra: '', items: [...items].reverse().map((i) => ({ ...i, originalAmount: new Prisma.Decimal(i.originalAmount) })) };
+    expect(sameOrder(order, header, items)).toBe(true);
+    expect(sameOrder({ ...order, contractorId: 'se-2' }, header, items)).toBe(false);
+    expect(sameOrder({ ...order, zafra: '2026' }, header, items)).toBe(false);
+    expect(sameOrder(order, header, items.slice(1))).toBe(false);
+    expect(sameOrder(order, header, [{ ...items[0], originalAmount: 11 }, items[1]])).toBe(false);
+  });
+
+  it('assertOrderUntouched: an order with withdrawals is 409', () => {
+    expect(codeOf(() => assertOrderUntouched({ orderNumber: 3, items: [{ withdrawnAmount: 0 }] }))).toBe('no error');
+    expect(codeOf(() => assertOrderUntouched({ orderNumber: 3, items: [{ withdrawnAmount: 0 }, { withdrawnAmount: 0.5 }] }))).toBe('ACTIVITY_ORDER_STARTED');
+  });
+
+  it('pickCycle: the one whose dates hold the date (open ends hold), else the first', () => {
+    const d = (v: string) => new Date(v);
+    const cycles = [
+      { id: 'a', startDate: d('2025-01-01'), endDate: d('2025-03-01') },
+      { id: 'b', startDate: d('2026-01-01'), endDate: null },
+    ];
+    expect(pickCycle(cycles, d('2026-05-01'))?.id).toBe('b');
+    expect(pickCycle(cycles, d('2024-05-01'))?.id).toBe('a');
+    expect(pickCycle(cycles, null)?.id).toBe('a');
+    expect(pickCycle([], d('2026-05-01'))).toBeNull();
   });
 });

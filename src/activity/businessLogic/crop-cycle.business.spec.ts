@@ -83,6 +83,7 @@ describe('CropCycleBusiness (KAN-76)', () => {
       lock: jest.fn().mockResolvedValue({ id: 'cy-1', accountId: 'acc-1', campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: 'soja', startDate: d('2026-10-01'), endDate: d('2027-04-01') }),
       activitiesOf: jest.fn().mockResolvedValue([{ id: 'a-1', status: ActivityStatus.PLANNED, type: ActivityType.SOWING }]),
       remove: jest.fn(),
+      cyclesByKey: jest.fn().mockResolvedValue([]),
       inputsOf: jest.fn(async (_acc, ids: string[]) => ids.map((id) => ({ id }))),
       laborServicesOf: jest.fn(async (_acc, ids: string[]) => ids.map((id) => ({ id }))),
       campaignHasCycles: jest.fn().mockResolvedValue(false),
@@ -181,5 +182,42 @@ describe('CropCycleBusiness (KAN-76)', () => {
     expect(await codeOf(business.replicateLot('acc-1', { campaignId: 'c1', sourceLotId: 'l1', targetLotIds: ['l9'] }))).toBe('INVALID_REFERENCE');
     cycles.cyclesOfLot.mockResolvedValueOnce([{ id: 'x', startDate: d('2026-12-01'), endDate: d('2027-01-01') }]);
     expect(await codeOf(business.replicateLot('acc-1', { campaignId: 'c1', sourceLotId: 'l1', targetLotIds: ['l2'] }))).toBe('CYCLE_OVERLAPS');
+  });
+
+  it('findOrCreateWithin (agenda): takes the cycle whose dates hold the labor, else the oldest; none → a new one without dates', async () => {
+    const key = { campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: 'soja' };
+    cycles.cyclesByKey.mockResolvedValueOnce([
+      { id: 'old', startDate: d('2025-01-01'), endDate: d('2025-06-01') },
+      { id: 'now', startDate: d('2026-10-01'), endDate: null },
+    ]);
+    expect(await business.findOrCreateWithin(tx as any, 'acc-1', key, d('2026-11-01'))).toBe('now');
+    expect(cycles.cyclesByKey).toHaveBeenCalledWith('acc-1', { campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: 'soja' }, tx);
+    expect(cycles.lockLot).not.toHaveBeenCalled();
+
+    cycles.cyclesByKey.mockResolvedValueOnce([{ id: 'old', startDate: d('2025-01-01'), endDate: d('2025-06-01') }]);
+    expect(await business.findOrCreateWithin(tx as any, 'acc-1', key, d('2026-11-01'))).toBe('old');
+
+    // None: lock the lot, read again (another agenda may have created it) and create.
+    expect(await business.findOrCreateWithin(tx as any, 'acc-1', { ...key, cropId: ' ' }, null)).toBe('new-l1');
+    expect(cycles.lockLot).toHaveBeenCalledWith('l1', tx);
+    expect(cycles.cyclesByKey).toHaveBeenLastCalledWith('acc-1', { campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: null }, tx);
+    expect(cycles.create).toHaveBeenLastCalledWith(
+      { accountId: 'acc-1', campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: null, startDate: null, endDate: null },
+      tx,
+    );
+    cycles.cyclesByKey.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'raced', startDate: null, endDate: null }]);
+    expect(await business.findOrCreateWithin(tx as any, 'acc-1', key, null)).toBe('raced');
+  });
+
+  it('findOrCreateWithin: closed campaign 409, lot out of the layout or unknown zafra/crop 400', async () => {
+    const key = { campaignId: 'c1', lotId: 'l1', zafra: '2026', cropId: 'soja' };
+    cycles.campaignOf.mockResolvedValueOnce(campaign('c1', { state: CampaignState.CLOSED }));
+    expect(await codeOf(business.findOrCreateWithin(tx as any, 'acc-1', key, null))).toBe('CAMPAIGN_CLOSED');
+    cycles.lotOf.mockResolvedValueOnce(lot('l1', { archivedAt: new Date() }));
+    expect(await codeOf(business.findOrCreateWithin(tx as any, 'acc-1', key, null))).toBe('INVALID_REFERENCE');
+    expect(await codeOf(business.findOrCreateWithin(tx as any, 'acc-1', { ...key, zafra: '1999' }, null))).toBe('INVALID_REFERENCE');
+    cycles.cropExists.mockResolvedValueOnce(false);
+    expect(await codeOf(business.findOrCreateWithin(tx as any, 'acc-1', key, null))).toBe('INVALID_REFERENCE');
+    expect(cycles.create).not.toHaveBeenCalled();
   });
 });
