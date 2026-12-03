@@ -123,7 +123,16 @@ export class WithdrawalOrderBusiness {
         return amount ? [{ item, amount }] : [];
       });
 
-      if (!dto.skipStock) {
+      if (dto.skipStock) {
+        // No movement, but the reservation of what is withdrawn is released (as `completeWithin`
+        // does): otherwise it stays reserved with no pending line to ever release it.
+        const releases: { key: StockKey; delta: number }[] = [];
+        for (const { item, amount } of planned) {
+          const key = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId: order.campaignId }, tx);
+          if (key) releases.push({ key, delta: -amount.toNumber() });
+        }
+        if (releases.length) await this.stock.reserveWithin(tx, accountId, releases);
+      } else {
         const movementType = await this.stocks.movementTypeByName(WITHDRAWAL_MOVEMENT_TYPE, tx);
         if (!movementType) throw invalidReference(`El tipo de movimiento "${WITHDRAWAL_MOVEMENT_TYPE}"`);
         const inputIds = [...new Set(planned.map(({ item }) => item.inputId))];

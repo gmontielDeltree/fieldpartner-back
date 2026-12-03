@@ -176,10 +176,43 @@ describe('WithdrawalOrderBusiness', () => {
       expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
     });
 
-    it('skipStock only updates the order (the activity already moved the stock)', async () => {
+    it('skipStock: no movement, but the reservation of what is withdrawn is released (it was left reserved forever)', async () => {
       await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i2', amount: 5 }], { skipStock: true }));
       expect(stock.moveWithin).not.toHaveBeenCalled();
+      expect(stock.reserveWithin).toHaveBeenCalledWith(tx, 'acc-1', [{ key: stockKey({ location: 'A' }), delta: -5 }]);
       expect(orders.setWithdrawn).toHaveBeenCalledWith('i2', D(5), tx);
+    });
+
+    it('skipStock without a balance row: nothing to release', async () => {
+      stocks.findMatchingSupplyStock.mockResolvedValue(null);
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 2 }], { skipStock: true }));
+      expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.setState).toHaveBeenCalledWith('wo-1', WithdrawalState.PARTIAL, tx);
+    });
+
+    it('PENDING → PARTIAL → COMPLETED by successive withdrawals; a repeat after COMPLETED is 409 and moves nothing', async () => {
+      current = orderRow([{ id: 'i1', original: 10 }]);
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 4 }]));
+      expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.PARTIAL, tx);
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }], { state: WithdrawalState.PARTIAL });
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }]));
+      expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
+      expect(stock.moveWithin).toHaveBeenCalledTimes(2);
+
+      // The same request again (double click, retry): the order is COMPLETED now.
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 10 }], { state: WithdrawalState.COMPLETED });
+      expect(await codeOf(business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }])))).toBe(
+        'WITHDRAWAL_ORDER_COMPLETED',
+      );
+      expect(stock.moveWithin).toHaveBeenCalledTimes(2);
+    });
+
+    it('a PARTIAL order: the same withdrawal repeated cannot pass what is pending (409, no second outflow)', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 6 }], { state: WithdrawalState.PARTIAL });
+      expect(await codeOf(business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }])))).toBe(
+        'WITHDRAWAL_EXCEEDS_PENDING',
+      );
+      expect(stock.moveWithin).not.toHaveBeenCalled();
     });
 
     it('rejects more than pending (409) and a completed order (409), without touching the stock', async () => {
