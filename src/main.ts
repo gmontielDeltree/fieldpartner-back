@@ -29,7 +29,8 @@ async function bootstrap() {
     origin: corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'channel'],
+    // Idempotency-Key: optional on the POSTs with stock effect or a number (common/idempotency).
+    allowedHeaders: ['Content-Type', 'Authorization', 'channel', 'Idempotency-Key'],
   });
 
   // Global exception filter — must be registered before pipes so it catches pipe errors too
