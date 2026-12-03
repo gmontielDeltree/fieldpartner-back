@@ -1,0 +1,76 @@
+# CI del back (KAN-80). Corre en cada PR a main y en cada push a main.
+# Lo mismo se puede correr a mano: ver CONTRIBUTING.md § Antes de abrir el PR.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # `prisma generate` sin el diagrama ERD (necesita un navegador headless).
+  DISABLE_ERD: 'true'
+
+jobs:
+  build-test-lint:
+    name: Build, tests y lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+      - name: Lint (sin --fix, 0 warnings)
+        run: npm run lint:check
+      - run: npm test -- --ci
+
+  migrations:
+    name: Migraciones
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fieldpartner_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fieldpartner_ci?schema=public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # para comparar las migraciones con la rama base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Las migraciones de main no se tocan y las nuevas van al final
+        if: github.event_name == 'pull_request'
+        run: npm run db:check-migrations -- origin/${{ github.base_ref }}
+      - name: Todas las migraciones sobre una base vacía
+        run: npx prisma migrate deploy
+      - name: Las migraciones reproducen schema.prisma
+        run: npm run db:check-drift
+      - name: seed.sql corre y es idempotente
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/fieldpartner_ci" -v ON_ERROR_STOP=1 -q -f prisma/seed.sql
+          psql "postgresql://postgres:postgres@localhost:5432/fieldpartner_ci" -v ON_ERROR_STOP=1 -q -f prisma/seed.sql
