@@ -2,7 +2,9 @@
 
 Instrucciones para cualquier agente que trabaje en este backend (NestJS + Prisma + PostgreSQL).
 Complementa el `CLAUDE.md` del workspace (`../CLAUDE.md`) y la guía de seguridad
-`.claude/claude-security-guidance.md.md`, que es **obligatoria**.
+`.claude/claude-security-guidance.md.md`, que es **obligatoria**. El entorno local, el flujo de
+ramas y PR, las migraciones y CI están en `CONTRIBUTING.md`; `AGENTS.md` es la entrada para
+otras IAs (KAN-80).
 
 El código (modelos, enums, carpetas, DTOs, nombres de métodos) va en **inglés**.
 Los mensajes de error para el usuario final pueden ir en español.
@@ -149,6 +151,12 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 
 - `schema.prisma` es la fuente de verdad. Cambio de schema → migración nueva en
   `prisma/migrations/` (nunca editar una ya aplicada o pusheada) → `npm run prisma:generate`.
+  La migración se crea con `npm run db:new-migration -- <descripcion>` (timestamp posterior a
+  la última y sin el `DROP INDEX "stocks_identity_key"`), **no** con `prisma migrate dev`.
+  `npm run db:check-drift` compara la base con el schema y `npm run db:check-migrations --
+  origin/main` verifica que la rama no toque migraciones de main; CI corre los dos
+  (`.github/workflows/ci.yml`). Un objeto escrito a mano que `migrate diff` proponga borrar
+  se agrega a la lista de `scripts/lib/migration-tools.ts`. Detalle en `CONTRIBUTING.md` § 3.
 - Ids: `String @id @default(uuid())`, salvo catálogos existentes con `Int autoincrement`
   (`InputType`). El id lo genera la DB; el front no lo envía.
   **Única excepción:** `MenuModule.id` es un `Int` elegido por el admin (sin autoincrement)
@@ -374,8 +382,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   la vea como desfase. `declaredHectares` es la superficie catastral cargada a mano.
 - La migración agrega cosas que `schema.prisma` no expresa: `CHECK` de geometría válida y no
   vacía, y el índice único parcial `lots_fieldId_layoutId_name_active_key`
-  (`lower(name)` entre los no archivados). Si una migración generada con `migrate dev`
-  propone borrarlos, es un error: sacarlo a mano.
+  (`lower(name)` entre los no archivados). Si una migración generada propone borrarlos, es
+  un error: sacarlo a mano (o sumarlo a la lista de `scripts/lib/migration-tools.ts`).
 - Las FK hacia `fields` y `lots` desde movimientos de stock (origen del grano), salidas,
   unidades productivas y gastos son `RESTRICT`: con referencias se archiva (`archivedAt`), no
   se borra.
@@ -407,7 +415,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 
 - Toda lógica en `businessLogic/` y toda regla de autorización (roles, scoping) lleva un
   `*.spec.ts`. Cognito siempre mockeado; los tests nunca tocan AWS.
-- Antes de dar algo por terminado: `npm run build`, `npm test` y `npm run lint` (0 warnings).
+- Antes de dar algo por terminado: `npm run build`, `npm test` y `npm run lint` (0 warnings);
+  si hubo cambios de schema, también `npm run db:check-drift`. CI (`npm run lint:check`, sin
+  `--fix`) corre lo mismo en cada PR.
   Si `start:dev` está corriendo y `build` falla con `ENOTEMPTY` en `dist/`, usar
   `npx tsc --noEmit -p tsconfig.json`.
 
@@ -437,9 +447,10 @@ Detectada en la revisión del 2026-11-19 (waves 1–3 del backoffice):
   (2026-11-24, KAN-65):** se reemplazaron por `fields`, `lot-layouts` y `lots` (PostGIS), con
   `@Roles(...ACCOUNT_DATA_ROLES)` y scoping por cuenta (los lotes, a través de su layout);
   lo cubre `src/lot/fields-lots.scoping.spec.ts`.
-- **[BAJA] `accounts.accountReference`:** se sacó del schema en `746d42d` sin migración. Una
-  base creada desde las migraciones conserva la columna, y `migrate diff` propone borrarla.
-  Necesita su propia migración (no se mezcló con KAN-65).
+- ~~**[BAJA] `accounts.accountReference`:** se sacó del schema en `746d42d` sin migración.~~
+  **Corregido (2026-12-03, KAN-80):** migración `20261208100001_drop_account_reference`
+  (`DROP COLUMN IF EXISTS`). Una base nueva desde las migraciones ya coincide con el schema; lo
+  controla CI.
 - ~~**[BAJA] Catálogos devuelven la entidad cruda.**~~ **Corregido (2026-11-19):** los 7
   catálogos usan `<DOMINIO>_SELECT` + `<Model>Dto` (`Prisma.<Model>GetPayload`) en todas las
   queries del repository.

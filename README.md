@@ -11,10 +11,13 @@ Backend API for FieldPartner — built with NestJS, Prisma ORM and PostgreSQL. A
 
 ## Getting started
 
+Full guide (local setup, first user, branches and PRs, migrations, CI): **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+AI agents start at [AGENTS.md](AGENTS.md).
+
 ### Prerequisites
 
-- Node.js 18+
-- Docker
+- Node.js 22 (the CI version)
+- Docker (the `docker-compose.yml` of this repo: Postgres + PostGIS)
 
 ### Setup
 
@@ -25,20 +28,20 @@ npm install
 # Copy env file and fill in your values
 cp .env.example .env
 
-# Start the database
+# Start the database (Postgres + PostGIS, database fieldpartner_db)
 docker compose up -d
 
 # Apply migrations
 npx prisma migrate deploy
 
 # Generate Prisma client
-npx prisma generate
+npm run prisma:generate
 
 # Seed base data
-psql -U postgres -d fieldpartner -f prisma/seed.sql
+docker exec -i fieldpartner_postgres psql -U postgres -d fieldpartner_db -v ON_ERROR_STOP=1 < prisma/seed.sql
 
 # Optional: test data ("fruta") for one account (set the account id at the top first)
-psql -U postgres -d fieldpartner -v ON_ERROR_STOP=1 -f prisma/test-data.sql
+docker exec -i fieldpartner_postgres psql -U postgres -d fieldpartner_db -v ON_ERROR_STOP=1 < prisma/test-data.sql
 
 # Start dev server (port 4001)
 npm run start:dev
