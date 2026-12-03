@@ -22,6 +22,8 @@ export enum BusinessErrorCode {
   ACCOUNT_SUSPENDED          = 'ACCOUNT_SUSPENDED',
   ACCOUNT_NOT_FOUND          = 'ACCOUNT_NOT_FOUND',
   ACCOUNT_CHANNEL_NOT_ALLOWED = 'ACCOUNT_CHANNEL_NOT_ALLOWED',
+  /** The account status change is not in the allowed table (CANCELLED is terminal, nobody goes back to PENDING). */
+  INVALID_ACCOUNT_STATE_TRANSITION = 'INVALID_ACCOUNT_STATE_TRANSITION',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',
@@ -36,6 +38,12 @@ export enum BusinessErrorCode {
   // ── Licence ───────────────────────────────────────────────────────────────
   LICENCE_EXPIRED            = 'LICENCE_EXPIRED',
   LICENCE_LIMIT_EXCEEDED     = 'LICENCE_LIMIT_EXCEEDED',
+  /** Stored licence status change not allowed (ACTIVE ↔ SUSPENDED, ACTIVE ↔ INACTIVE). */
+  INVALID_LICENCE_STATE_TRANSITION = 'INVALID_LICENCE_STATE_TRANSITION',
+  /** The new end date is not after today, or not after the start date. */
+  LICENCE_END_DATE_INVALID   = 'LICENCE_END_DATE_INVALID',
+  /** Fewer seats than the users that already hold one (ACTIVE). */
+  LICENCE_SEATS_IN_USE       = 'LICENCE_SEATS_IN_USE',
 
   // ── Fields / lots (KAN-65) ────────────────────────────────────────────────
   GEOMETRY_INVALID           = 'GEOMETRY_INVALID',
@@ -83,6 +91,8 @@ export enum BusinessErrorCode {
   CAMPAIGN_CLOSED            = 'CAMPAIGN_CLOSED',
   /** The campaign still has PLANNED or SCHEDULED labors: it cannot be closed (front rule, KAN-76). */
   CAMPAIGN_HAS_PENDING_ACTIVITIES = 'CAMPAIGN_HAS_PENDING_ACTIVITIES',
+  /** A zafra removed from the campaign is still used by crop cycles or sale contracts. */
+  CAMPAIGN_ZAFRA_IN_USE      = 'CAMPAIGN_ZAFRA_IN_USE',
 
   // ── Activities and crop cycles (KAN-76) ───────────────────────────────────
   /** The cycle's dates overlap another cycle of the same lot in the campaign. */
@@ -111,6 +121,8 @@ export enum BusinessErrorCode {
   INVALID_REFERENCE          = 'INVALID_REFERENCE',
   VALIDATION_ERROR           = 'VALIDATION_ERROR',
   INTERNAL_ERROR             = 'INTERNAL_ERROR',
+  /** The same Idempotency-Key was used before for another request body. */
+  IDEMPOTENCY_KEY_REUSED     = 'IDEMPOTENCY_KEY_REUSED',
 }
 
 /**
