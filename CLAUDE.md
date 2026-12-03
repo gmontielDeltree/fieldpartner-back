@@ -171,6 +171,11 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `npm run import:couch-menus` trae system/modules/menu-modules: dry-run por defecto, `-- --apply`
   para escribir, idempotente; necesita `COUCHDB_URL` (y `COUCHDB_DB_SUFFIX=_stg` para staging).
   `npm run import:couch-fields` trae campos y lotes (KAN-65), mismas reglas; ver § PostGIS.
+  `import:couch-accounts`, `-campaigns`, `-catalogs` y `-activities` traen cuentas/licencias/usuarios
+  (sin tocar Cognito), zonas/campañas, catálogos de la cuenta y ciclos/plan/labores/ejecuciones:
+  mismas reglas, ids determinísticos (`stableId` del `_id` viejo, sin columnas de enlace), una
+  transacción por cuenta. Matriz, orden, reglas de estado y riesgos en `docs/migracion-de-datos.md`;
+  se prueban con `npm run couch:fake` (fixture `scripts/fixtures/couchdb.json`), nunca contra producción.
 - **Numeradores (`/numerators`, KAN-71):** `POST /numerators/:type/take` reserva el número
   con un solo `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` (atómico, sin carreras, crea el
   numerador la primera vez); `GET /numerators/:type/peek` solo muestra el próximo. No hay
