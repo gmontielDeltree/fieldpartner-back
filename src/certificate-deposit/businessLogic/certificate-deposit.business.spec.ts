@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { CertificateDepositBusiness } from './certificate-deposit.business';
 
 const tx = { tx: true };
@@ -8,11 +9,17 @@ const codeOf = (promise: Promise<unknown>) =>
     (e) => e.getResponse?.().code ?? e.constructor.name,
   );
 
-const doc = (id: string, documentNumber: string, campaignId = 'camp-1', zafra = '', cropId = 'soja') => ({
+const doc = (id: string, documentNumber: string, campaignId = 'camp-1', zafra = '', cropId = 'soja', contractId: string | null = null) => ({
   id,
   documentNumber,
+  contractId,
   exitField: { campaignId, zafra, cropId },
 });
+
+const D = (n: number) => new Prisma.Decimal(n);
+/** The delivery changes as plain numbers, to compare. */
+const plain = (changes: any[]) =>
+  changes.map((c) => ({ ...c, deltaKg: Number(c.deltaKg), releaseKg: Number(c.releaseKg) }));
 
 describe('CertificateDepositBusiness (KAN-73)', () => {
   let certificates: Record<string, jest.Mock>;
@@ -29,6 +36,7 @@ describe('CertificateDepositBusiness (KAN-73)', () => {
         doc('td-3', 'CP-3', 'camp-1', '', 'maiz'),
       ]),
       create: jest.fn(async (data) => ({ id: 'cd-1', ...data })),
+      lockContractsPending: jest.fn().mockResolvedValue(new Map()),
     };
     transportDocuments = { deliverWithin: jest.fn() };
     stock = { deliverCropWithin: jest.fn() };
@@ -72,10 +80,39 @@ describe('CertificateDepositBusiness (KAN-73)', () => {
       { transportDocumentId: 'td-2', documentDate: null, netKg: 500 },
       { transportDocumentId: 'td-3', documentDate: null, netKg: 300 },
     ]);
-    expect(stock.deliverCropWithin).toHaveBeenCalledWith(tx, 'acc-1', [
-      { campaignId: 'camp-1', zafra: '', cropId: 'soja', deltaKg: 700 },
-      { campaignId: 'camp-1', zafra: '2026', cropId: 'soja', deltaKg: 500 },
-      { campaignId: 'camp-1', zafra: '', cropId: 'maiz', deltaKg: 300 },
+    // Documents without a sale contract: delivered, but no commitment is released.
+    expect(plain(stock.deliverCropWithin.mock.calls[0][2])).toEqual([
+      { campaignId: 'camp-1', zafra: '', cropId: 'soja', deltaKg: 700, releaseKg: 0 },
+      { campaignId: 'camp-1', zafra: '2026', cropId: 'soja', deltaKg: 500, releaseKg: 0 },
+      { campaignId: 'camp-1', zafra: '', cropId: 'maiz', deltaKg: 300, releaseKg: 0 },
+    ]);
+  });
+
+  it('e2e: over-delivery only releases what each contract had pending (14.000 pending, 20.000 certified)', async () => {
+    certificates.documentsByNumber.mockResolvedValue([
+      doc('td-1', 'CP-1', 'camp-1', '', 'soja', 'ctr-1'),
+      doc('td-2', 'CP-2', 'camp-1', '', 'soja', 'ctr-1'),
+      doc('td-3', 'CP-3', 'camp-1', '', 'soja', 'ctr-2'),
+    ]);
+    certificates.lockContractsPending.mockResolvedValue(new Map([['ctr-1', D(14_000)], ['ctr-2', D(1_000)]]));
+
+    await business.create('acc-1', dto({
+      transports: [
+        { documentNumber: 'CP-1', netKg: 12_000 },
+        { documentNumber: 'CP-2', netKg: 8_000 },
+        { documentNumber: 'CP-3', netKg: 500 },
+      ],
+    }));
+
+    expect(certificates.lockContractsPending).toHaveBeenCalledWith('acc-1', ['ctr-1', 'ctr-2'], tx);
+    // Locked before the new rows are written (they would count as already delivered).
+    expect(certificates.lockContractsPending.mock.invocationCallOrder[0]).toBeLessThan(
+      certificates.create.mock.invocationCallOrder[0],
+    );
+    expect(plain(stock.deliverCropWithin.mock.calls[0][2]).map((c) => [c.deltaKg, c.releaseKg])).toEqual([
+      [12_000, 12_000],
+      [8_000, 2_000], // only the 2.000 the contract still had pending
+      [500, 500],
     ]);
   });
 

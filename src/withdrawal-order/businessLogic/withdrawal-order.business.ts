@@ -176,9 +176,32 @@ export class WithdrawalOrderBusiness {
     }));
   }
 
-  /** Releases what each line still had reserved and deletes the order. */
+  /**
+   * DELETE /withdrawal-orders/:id: releases what each line still had reserved and deletes the order.
+   * Not a COMPLETED order (its stock already went out: 409 WITHDRAWAL_ORDER_COMPLETED) nor the
+   * reservation of a labor (409 WITHDRAWAL_ORDER_OF_ACTIVITY: it is released by unscheduling or
+   * deleting the labor, which calls `removeWithin`).
+   */
   remove(orderId: string, accountId: string): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction((tx) => this.removeWithin(tx, accountId, orderId));
+    return this.prisma.$transaction(async (tx) => {
+      await this.orders.lockOrder(orderId, tx);
+      const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
+      if (order.state === WithdrawalState.COMPLETED) {
+        throw new BusinessException(
+          BusinessErrorCode.WITHDRAWAL_ORDER_COMPLETED,
+          `La orden de retiro N° ${order.orderNumber} está completada: no se borra (el stock ya salió)`,
+          HttpStatus.CONFLICT,
+        );
+      }
+      if (await this.orders.isActivityReservation(order.id, tx)) {
+        throw new BusinessException(
+          BusinessErrorCode.WITHDRAWAL_ORDER_OF_ACTIVITY,
+          `La orden de retiro N° ${order.orderNumber} es la reserva de una labor programada: se libera desprogramando o borrando la labor`,
+          HttpStatus.CONFLICT,
+        );
+      }
+      return this.removeWithin(tx, accountId, orderId);
+    });
   }
 
   /** Same as `remove`, inside the caller's transaction (a scheduled labor, KAN-76). */

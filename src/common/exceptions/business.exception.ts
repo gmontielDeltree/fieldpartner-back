@@ -71,6 +71,8 @@ export enum BusinessErrorCode {
   WITHDRAWAL_EXCEEDS_PENDING = 'WITHDRAWAL_EXCEEDS_PENDING',
   /** The order is already completed: nothing left to withdraw. */
   WITHDRAWAL_ORDER_COMPLETED = 'WITHDRAWAL_ORDER_COMPLETED',
+  /** The order is the reservation of a scheduled labor: it is managed from the labor (KAN-76). */
+  WITHDRAWAL_ORDER_OF_ACTIVITY = 'WITHDRAWAL_ORDER_OF_ACTIVITY',
 
   // ── Field exits (KAN-72) ──────────────────────────────────────────────────
   /** The campaign has zafras and the exit does not say which one. */
@@ -122,6 +124,10 @@ export enum BusinessErrorCode {
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',
   DUPLICATE_ENTRY            = 'DUPLICATE_ENTRY',
+  /** Deleting a record that other records still use (FK RESTRICT): 409, nothing is deleted. */
+  RECORD_IN_USE              = 'RECORD_IN_USE',
+  /** Deleting a global catalog entry (country, crop, input type…) that data still uses: 409. */
+  CATALOG_IN_USE             = 'CATALOG_IN_USE',
   INVALID_REFERENCE          = 'INVALID_REFERENCE',
   VALIDATION_ERROR           = 'VALIDATION_ERROR',
   INTERNAL_ERROR             = 'INTERNAL_ERROR',

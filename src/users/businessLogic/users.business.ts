@@ -9,6 +9,7 @@ import { LicenceStatus, UserRole, UserState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { CognitoService } from '../../cognito/cognito.service';
 import { Caller } from '../../auth/roles.guard';
+import { normalizeEmail } from '../../common/dto/normalize-email';
 import {
   UserDetailDto,
   UserWithPermissionsDto,
@@ -36,8 +37,8 @@ export class UsersBusiness {
    */
   async executeCreate(dto: CreateUserDto, caller: Caller): Promise<UserDetailDto> {
     const { targetAccountId, role } = this.resolveCreateScope(dto, caller);
-    // Same as the login (KAN-66): emails are stored and sent to Cognito in lower case.
-    const email = dto.email.toLowerCase();
+    // Same as the login (KAN-66): emails are stored and sent to Cognito trimmed and in lower case.
+    const email = normalizeEmail(dto.email);
     const menuIds = await this.validMenuIds(dto.menuIds ?? []);
 
     const account = await this.usersRepository.findAccountForNewUser(targetAccountId);

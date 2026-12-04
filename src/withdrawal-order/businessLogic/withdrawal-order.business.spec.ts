@@ -76,6 +76,7 @@ describe('WithdrawalOrderBusiness', () => {
       insertWithdrawals: jest.fn(),
       setState: jest.fn(),
       delete: jest.fn(async () => current),
+      isActivityReservation: jest.fn().mockResolvedValue(false),
     };
     numerators = { takeNext: jest.fn().mockResolvedValue(7) };
     stock = { reserveWithin: jest.fn(), moveWithin: jest.fn() };
@@ -293,6 +294,37 @@ describe('WithdrawalOrderBusiness', () => {
       stocks.findMatchingSupplyStock.mockResolvedValue(null);
       await business.remove('wo-1', 'acc-1');
       expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.delete).toHaveBeenCalled();
+    });
+
+    it('a PARTIAL order is deleted (releases what is still pending)', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }], { state: WithdrawalState.PARTIAL });
+      await business.remove('wo-1', 'acc-1');
+      expect(orders.delete).toHaveBeenCalled();
+    });
+
+    it('a COMPLETED order is a 409 WITHDRAWAL_ORDER_COMPLETED and nothing is touched', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 10 }], { state: WithdrawalState.COMPLETED });
+      const error = await business.remove('wo-1', 'acc-1').catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'WITHDRAWAL_ORDER_COMPLETED' }));
+      expect(orders.lockOrder).toHaveBeenCalledWith('wo-1', tx);
+      expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.delete).not.toHaveBeenCalled();
+    });
+
+    it('the reservation of a scheduled labor is a 409 WITHDRAWAL_ORDER_OF_ACTIVITY (managed from the labor)', async () => {
+      orders.isActivityReservation.mockResolvedValue(true);
+      const error = await business.remove('wo-1', 'acc-1').catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'WITHDRAWAL_ORDER_OF_ACTIVITY' }));
+      expect(orders.isActivityReservation).toHaveBeenCalledWith('wo-1', tx);
+      expect(orders.delete).not.toHaveBeenCalled();
+    });
+
+    it('the labor itself still deletes its order (removeWithin has no such guard)', async () => {
+      orders.isActivityReservation.mockResolvedValue(true);
+      await business.removeWithin(tx as any, 'acc-1', 'wo-1');
       expect(orders.delete).toHaveBeenCalled();
     });
   });

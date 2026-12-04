@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { SocialEntityService } from './social-entity.service';
@@ -92,7 +92,7 @@ describe('SocialEntityService (KAN-72)', () => {
     prisma.socialEntity.delete.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('fk', { code: 'P2003', clientVersion: 'x' }),
     );
-    await expect(service.remove('se-1', admin)).rejects.toThrow(ConflictException);
+    await expect(service.remove('se-1', admin)).rejects.toMatchObject({ code: 'RECORD_IN_USE', status: 409 });
   });
 
   it('logo: null is the DB null and undefined leaves it alone', () => {

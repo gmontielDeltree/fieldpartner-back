@@ -37,6 +37,10 @@ export class LicenceTypeRepository {
     });
   }
 
+  async systemExists(id: string): Promise<boolean> {
+    return (await this.prisma.system.count({ where: { id } })) > 0;
+  }
+
   remove(id: string): Promise<LicenceTypeDto> {
     return this.prisma.licenceType.delete({
       where: { id },

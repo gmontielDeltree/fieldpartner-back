@@ -1,4 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
+import { writeUnlessDuplicate } from '../common/exceptions/duplicate';
 import { CropType } from '@prisma/client';
 import { CropRepository } from './crop.repository';
 import { CreateCropDto } from './dto/create-crop.dto';
@@ -9,7 +12,7 @@ export class CropService {
   constructor(private readonly cropRepository: CropRepository) {}
 
   create(dto: CreateCropDto) {
-    return this.cropRepository.create(dto);
+    return writeUnlessDuplicate(() => this.cropRepository.create(dto), 'Ya existe un cultivo con ese nombre');
   }
 
   findAll(cropType?: CropType) {
@@ -24,11 +27,15 @@ export class CropService {
 
   async update(id: string, dto: UpdateCropDto) {
     await this.findOne(id);
-    return this.cropRepository.update(id, dto);
+    return writeUnlessDuplicate(() => this.cropRepository.update(id, dto), 'Ya existe un cultivo con ese nombre');
   }
 
   async remove(id: string) {
     await this.findOne(id);
-    return this.cropRepository.remove(id);
+    return deleteUnlessInUse(
+      () => this.cropRepository.remove(id),
+      'No se puede borrar el cultivo: lo usan insumos, stock, contratos, ciclos u otros registros',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }

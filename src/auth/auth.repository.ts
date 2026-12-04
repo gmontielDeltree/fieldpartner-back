@@ -42,12 +42,19 @@ export const LOGIN_USER_SELECT = {
 
 export type LoginUser = Prisma.UserGetPayload<{ select: typeof LOGIN_USER_SELECT }>;
 
-/** Per-request session check: one indexed lookup by cognitoId. */
+/** Per-request session check: one indexed lookup by cognitoId (user, licence and account). */
 export const SESSION_STATE_SELECT = {
   activeSessionId: true,
   role:            true,
   state:           true,
-  licence:         { select: { account: { select: { status: true } } } },
+  licence: {
+    select: {
+      status:    true,
+      startDate: true,
+      endDate:   true,
+      account:   { select: { status: true, category: true } },
+    },
+  },
 } satisfies Prisma.UserSelect;
 
 export type SessionState = Prisma.UserGetPayload<{ select: typeof SESSION_STATE_SELECT }>;

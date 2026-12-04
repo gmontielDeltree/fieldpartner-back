@@ -44,8 +44,12 @@ Responsabilidad de cada capa:
   Un service que inyecta `PrismaService` es un error de estructura.
 - Los errores de negocio usan `BusinessException` + `BusinessErrorCode`
   (`src/common/exceptions/business.exception.ts`). Los errores de Prisma (P2002 → 409,
-  P2003 → 409/400, P2025 → 404) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
-  a mano salvo para dar un mensaje más específico.
+  P2025 → 404, P2003 → 409 `RECORD_IN_USE` en un `DELETE` —el registro sigue referenciado— y 400
+  `INVALID_REFERENCE` en el resto) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
+  a mano salvo para dar un mensaje más específico: `deleteUnlessInUse(() => repo.remove(id),
+  '<mensaje>')` (`common/exceptions/in-use.ts`) da 409 `RECORD_IN_USE` (o el código que se le pase)
+  con un mensaje en español y sin ids. Nada de `ConflictException` con texto en inglés: el filtro
+  la contestaría como `DUPLICATE_ENTRY`.
 - Al agregar un módulo: registrarlo en `app.module.ts` y actualizar la lista de módulos del
   `CLAUDE.md` del workspace.
 
@@ -59,6 +63,13 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
    - **Catálogos globales** (country, category, entity-category, crop, movement-type, input-type, licence-type,
      type-device, system, feature-module, menu-module, zip-code y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
      solo `@Roles(UserRole.GENERAL_ADMIN)`.
+     Las FK hacia un catálogo son `RESTRICT` (nunca el `SET NULL` que Prisma pone por defecto en una
+     relación opcional) y borrar una entrada en uso da 409 `CATALOG_IN_USE` con un mensaje en
+     español (`deleteUnlessInUse(..., BusinessErrorCode.CATALOG_IN_USE)`). Las referencias por
+     código, sin FK, se revisan antes de borrar: el `countryCode` de cuentas, licencias, sociedades,
+     depósitos, terceros y órdenes de compra, y el código de `entity-category` en terceros y cartas
+     de porte. Lo cubre `src/auth/catalog-in-use.spec.ts`; todo catálogo nuevo se agrega ahí.
+     Excepción: los permisos de menú (`user_menu_permissions`) se borran en cascada con su menú.
      No confundir `category` (categorías de **insumos**, `Input.categoryId`) con
      `entity-category` (categorías de **terceros**: contratista, proveedor…; las apps la
      buscan por `code`, el `idCategory` de CouchDB) (KAN-70).
@@ -99,7 +110,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
    y `ChannelGuard`), nunca del header `channel`: el header solo elige el app client al
    loguearse y nadie lo verifica después.
 8. **Throttling** más estricto (`@Throttle`) en endpoints sensibles o costosos (auth, altas
-   que llaman a Cognito).
+   que llaman a Cognito). El límite es por IP **y por ruta**. En `/auth`: 10/min en lo que prueba
+   una contraseña o un código o manda un email (login, complete-new-password, forgot/confirm…) y
+   60/min en `refresh` y `check-email`, que los fronts llaman solos (`src/auth/auth.throttle.spec.ts`).
 9. **Secretos** solo desde env; nunca loguear tokens, passwords ni respuestas de Cognito.
 
 ### Auth (KAN-66)
@@ -123,8 +136,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   backoffice. Sin `origin_jti` (revocación de tokens apagada en el pool) no se aplica y se avisa
   en el log. El `logout` solo borra la sesión si es la suya.
 - Cada request autenticado hace una lectura de `users` por `cognitoId` (sesión, estado del
-  usuario y de la cuenta): un usuario o cuenta desactivados pierden el acceso en el request
-  siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token.
+  usuario, de la cuenta y de la licencia): un usuario o cuenta desactivados pierden el acceso en el
+  request siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token. Con la
+  misma regla de licencia del login (`licenceRuleApplies` en `auth/session.ts`: canal
+  `fieldpartner_front`, o canal desconocido y usuario no `GENERAL_ADMIN` de una cuenta Cat A), una
+  licencia suspendida, inactiva o vencida corta la sesión abierta con 401 `LICENCE_EXPIRED`, en cada
+  request y en `/auth/refresh`.
+- Primer ingreso (`NEW_PASSWORD_REQUIRED`): cuando Cognito acepta la contraseña temporal, el login
+  revisa cuenta, canal, usuario, licencia y lugar (`assertCanCompleteLogin`) **antes** de devolver el
+  desafío: si no va a poder entrar, no llega a elegir una contraseña nueva.
 - Errores de Cognito con código propio (`USER_NOT_CONFIRMED`, `INVALID_CODE`, `CODE_EXPIRED`,
   `TOO_MANY_ATTEMPTS`, `EMAIL_NOT_VERIFIED`…). `forgot-password` y `resend-verification-code`
   contestan lo mismo para un email que no existe, y un código contra un email que no existe da
@@ -183,6 +203,14 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   origin/main` verifica que la rama no toque migraciones de main; CI corre los dos
   (`.github/workflows/ci.yml`). Un objeto escrito a mano que `migrate diff` proponga borrar
   se agrega a la lista de `scripts/lib/migration-tools.ts`. Detalle en `CONTRIBUTING.md` § 3.
+- **Nombres únicos sin distinguir mayúsculas:** índices únicos sobre `lower(...)` escritos a mano en
+  la migración (Prisma no los expresa y `migrate diff` no los ve, así que no hace falta sumarlos a
+  `migration-tools.ts`): `zones_accountId_name_key` (`accountId`, `lower(name)`),
+  `crops_descriptionES_key` (`lower("descriptionES")`) y `movement_types_name_key` (`lower(name)`;
+  el front compara los tipos de movimiento por nombre). `seed.sql` usa `ON CONFLICT DO NOTHING` sin
+  target para no chocar con un cultivo o tipo que ya exista con otro id. La API responde 409
+  `DUPLICATE_ENTRY` con un mensaje que dice qué se repite (`writeUnlessDuplicate`,
+  `common/exceptions/duplicate.ts`).
 - Ids: `String @id @default(uuid())`, salvo catálogos existentes con `Int autoincrement`
   (`InputType`). El id lo genera la DB; el front no lo envía.
   **Única excepción:** `MenuModule.id` es un `Int` elegido por el admin (sin autoincrement)
@@ -249,8 +277,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   scoping de `src/zone/`. Necesitan `fullName` o `businessName`; `categories` son códigos de
   `entity_categories` (los desconocidos dan 400). CUIT (`taxCode`) y documento son únicos por cuenta
   (P2002 → 409; varios `null` conviven). Las FK que apuntan a un tercero (órdenes, salidas de campo,
-  contratos) son `RESTRICT`: borrar uno en uso da 409 desde el servicio (el filtro global mapearía
-  P2003 a 400 "referencia inexistente").
+  contratos) son `RESTRICT`: borrar uno en uso da 409 `RECORD_IN_USE` desde el servicio.
 - **Órdenes de compra (KAN-72):** `/purchase-orders` (`?orderNumber=` busca por número). El alta toma
   el número del numerador PURCHASE_ORDER **dentro de la misma transacción** que escribe la orden y
   sus líneas (`NumeratorRepository.takeNext(..., tx)`; si falla, el número vuelve con el rollback).
@@ -272,7 +299,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     y estado (`COMPLETED` solo con **todas** las líneas retiradas, `PARTIAL` en el medio). Sin stock y sin
     negativo en el depósito, 409 `INSUFFICIENT_STOCK` y no se retira **nada** (antes el front retiraba las
     líneas que podía). `skipStock` no mueve stock (la ejecución de la actividad ya lo movió) pero libera la reserva de lo retirado;
-  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan).
+  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan). Una orden
+    `COMPLETED` no se borra (409 `WITHDRAWAL_ORDER_COMPLETED`) ni la reserva de una labor programada (409
+    `WITHDRAWAL_ORDER_OF_ACTIVITY`: la maneja la labor, con `removeWithin`).
   La fila de stock de una línea es la de `StockRepository.findMatchingSupplyStock` (la regla de
   `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
   campaña de la orden y después el mayor disponible) o, si no hay, la de la línea con la campaña de la orden.
@@ -328,7 +357,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   por número (decisión del usuario: hay que cargar las cartas antes; si falta alguna, 400 `INVALID_REFERENCE` con
   `details.documentNumbers`), una sola vez por certificado y una sola vez en total (`transportDocumentId` único). El alta
   es **una** transacción: certificado + renglones + cartas a `DELIVERED` (`deliverWithin`) + entregado en
-  `crop_balances` (`StockBusiness.deliverCropWithin`, que también baja lo comprometido sin pasar de 0) con los kg de
+  `crop_balances` (`StockBusiness.deliverCropWithin`; lo comprometido baja solo lo que el contrato de cada carta tenía
+  pendiente —kg − ya entregado, con los contratos `FOR UPDATE` después de las cartas—: lo entregado de más, o sin
+  contrato, no se come el comprometido de otros contratos) con los kg de
   cada renglón en la campaña + zafra + cultivo **de la salida de campo de su carta** (el formulario no carga el cultivo
   y la campaña del encabezado es opcional). Encabezado (depositario, depositante, tarifas, pesos, servicios) en columnas
   planas, importes en `Decimal`. La respuesta trae `deliveredKg` (suma de los renglones). Arranca de cero, sin importador.

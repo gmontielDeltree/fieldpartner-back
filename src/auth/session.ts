@@ -1,4 +1,4 @@
-import { UserRole } from '@prisma/client';
+import { AccountCategory, UserRole } from '@prisma/client';
 import { Channel } from '../common/enums/channel.enum';
 
 /**
@@ -42,6 +42,21 @@ export function readIssuedTokenClaims(accessToken: string): SessionClaims {
 export function singleSessionApplies(channel: Channel | undefined, role: UserRole | null): boolean {
   if (channel) return channel === Channel.FieldpartnerFront;
   return role !== UserRole.GENERAL_ADMIN;
+}
+
+/**
+ * Whether a token must have its licence in force, as the login asks only in fieldpartner_front.
+ * Unknown channel (shared app client): a user of a Cat A account other than a GENERAL_ADMIN can
+ * only have logged in through fieldpartner_front (the backoffice only lets GENERAL_ADMIN in and
+ * licence_front only Cat B/C accounts), so the rule applies to it.
+ */
+export function licenceRuleApplies(
+  channel: Channel | undefined,
+  role: UserRole | null,
+  category: AccountCategory,
+): boolean {
+  if (channel) return channel === Channel.FieldpartnerFront;
+  return category === AccountCategory.A && role !== UserRole.GENERAL_ADMIN;
 }
 
 /** True when the token belongs to a session that a newer login replaced. */
