@@ -7,7 +7,8 @@ completas están en estos archivos; **leelos antes de tocar código**:
    endpoint, Prisma, PostGIS y la deuda conocida. Vale para cualquier agente, no solo Claude.
 2. [`.claude/claude-security-guidance.md.md`](.claude/claude-security-guidance.md.md): guía de
    seguridad, obligatoria.
-3. [`CONTRIBUTING.md`](CONTRIBUTING.md): entorno local, flujo de ramas y PR, migraciones y CI.
+3. [`CONTRIBUTING.md`](CONTRIBUTING.md): entorno local, flujo de ramas y PR, migraciones, CI y
+   Jira.
 
 ## Reglas que no se negocian
 
@@ -23,7 +24,10 @@ completas están en estos archivos; **leelos antes de tocar código**:
   (`$queryRaw`, nunca `$queryRawUnsafe` con strings armados).
 - Migraciones: `npm run db:new-migration -- <descripcion>`, **nunca** `prisma migrate dev`,
   y nunca editar una migración que ya está en `main`. Ver CONTRIBUTING.md § 3.
-- Todo trabajo va asociado a una tarjeta Jira KAN, en su propia rama, con PR a `main`.
+- Todo trabajo va asociado a una tarjeta Jira KAN, en su propia rama, con PR a `main`. Jira
+  se usa con la cuenta de la persona que te maneja (MCP de Atlassian con OAuth o su API token
+  personal), nunca con credenciales compartidas. Estados, labels y qué comentar al terminar:
+  CONTRIBUTING.md § 5.
 - Secretos solo desde env; no loguear tokens ni respuestas de Cognito; los tests mockean Cognito
   y nunca tocan AWS.
 
