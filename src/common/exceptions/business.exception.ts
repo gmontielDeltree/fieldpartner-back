@@ -83,6 +83,8 @@ export enum BusinessErrorCode {
   // ── Cereal sale contracts (KAN-73) ────────────────────────────────────────
   /** The delivery dates of a sale contract add up to more kg than the contract. */
   DELIVERY_EXCEEDS_CONTRACT  = 'DELIVERY_EXCEEDS_CONTRACT',
+  /** The contract already has deliveries: its campaign, zafra and crop no longer change. */
+  CONTRACT_HAS_DELIVERIES    = 'CONTRACT_HAS_DELIVERIES',
 
   // ── Transport documents (KAN-73) ──────────────────────────────────────────
   /** The transport document is in a deposit certificate (DELIVERED): it can no longer change. */

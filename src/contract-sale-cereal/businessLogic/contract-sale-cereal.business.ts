@@ -11,6 +11,7 @@ import { UpdateContractSaleCerealDto } from '../dto/update-contract-sale-cereal.
 import { ContractSaleCerealRow } from '../dto/contract-sale-cereal.dto';
 import {
   assertDeliveriesWithin,
+  assertNotMovedWithDeliveries,
   activationChanges,
   commitChanges,
   contractAmounts,
@@ -141,6 +142,15 @@ export class ContractSaleCerealBusiness {
       );
       await this.assertReferences(owner, dto, tx);
 
+      const moves = campaign.id !== before.campaignId || zafra !== before.zafra || (dto.cropId ?? before.cropId) !== before.cropId;
+      const activating = dto.isActive !== undefined && dto.isActive !== before.isActive;
+      const delivered = moves || activating ? ((await this.contracts.deliveredKgOf([id], tx)).get(id) ?? 0) : 0;
+      assertNotMovedWithDeliveries(
+        before,
+        { campaignId: campaign.id, zafra, cropId: dto.cropId ?? before.cropId },
+        delivered,
+      );
+
       const kg = new Prisma.Decimal(dto.kg ?? before.kg);
       const existing = await this.contracts.deliveryDatesOf(id, tx);
       const plan = dto.deliveryDates ? planDeliveryDates(existing.map((d) => d.id), dto.deliveryDates) : null;
@@ -178,8 +188,6 @@ export class ContractSaleCerealBusiness {
         tx,
       );
 
-      const activating = before.isActive !== updated.isActive;
-      const delivered = activating ? ((await this.contracts.deliveredKgOf([id], tx)).get(id) ?? 0) : 0;
       const changes = activationChanges(
         { campaignId: before.campaignId, zafra: before.zafra, cropId: before.cropId, kg: before.kg, isActive: before.isActive },
         { campaignId: updated.campaignId, zafra: updated.zafra, cropId: updated.cropId, kg: updated.kg, isActive: updated.isActive },

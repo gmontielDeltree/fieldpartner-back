@@ -454,8 +454,10 @@ Endpoints nuevos o cambiados en esta rama. Los errores tienen la forma de siempr
 
 - La respuesta suma `overDeliveredKg` (número, ≥ 0): kilos entregados por certificados por encima de `kg`. No es un
   error; mostrarlo como aviso.
-- `PATCH` con `isActive: false` libera lo comprometido no entregado; con `isActive: true` lo vuelve a comprometer. Sin
-  cambios en el body ni en los códigos de error.
+- `PATCH` con `isActive: false` libera lo comprometido no entregado; con `isActive: true` lo vuelve a comprometer.
+- `PATCH` que cambia `campaignId`, `zafra` o `cropId` de un contrato que ya tiene entregas (certificados): 409
+  `CONTRACT_HAS_DELIVERIES`, `details { deliveredKg }`. Lo entregado quedó en el resumen de la campaña + zafra +
+  cultivo original; sin entregas el contrato se mueve entero como antes.
 
 ### Header `Idempotency-Key` (nuevo, opcional)
 

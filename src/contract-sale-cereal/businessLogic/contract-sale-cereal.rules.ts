@@ -141,3 +141,25 @@ export function activationChanges(
   if (kg.isZero()) return [];
   return [{ ...part(before.isActive ? before : after), deltaKg: kg }];
 }
+
+/**
+ * Campaign, zafra and crop of a contract with deliveries do not change (decided in the e2e of
+ * 2026-12): the delivered kg are in the balance of the documents' field exits (the original campaign
+ * + zafra + crop) and moving the contract would split its committed and delivered kg across two
+ * balances. 409 CONTRACT_HAS_DELIVERIES; without deliveries the whole contract moves.
+ */
+export function assertNotMovedWithDeliveries(
+  before: Omit<CommittedPart, 'kg'>,
+  after: Omit<CommittedPart, 'kg'>,
+  deliveredKg: Prisma.Decimal.Value,
+): void {
+  const moved =
+    before.campaignId !== after.campaignId || (before.zafra ?? '') !== (after.zafra ?? '') || before.cropId !== after.cropId;
+  if (!moved || D(deliveredKg).lte(0)) return;
+  throw new BusinessException(
+    BusinessErrorCode.CONTRACT_HAS_DELIVERIES,
+    'El contrato ya tiene entregas: no se le puede cambiar la campaña, la zafra ni el cultivo',
+    HttpStatus.CONFLICT,
+    { deliveredKg: D(deliveredKg).toNumber() },
+  );
+}

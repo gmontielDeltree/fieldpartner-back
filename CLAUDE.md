@@ -279,7 +279,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   transacción: el alta toma el número del numerador `CEREAL_SALE_CONTRACT` y escribe contrato + fechas de entrega +
   comprometido en `crop_balances` (campaña + zafra + cultivo) vía `StockBusiness.commitCropWithin`; la edición
   bloquea el contrato (`FOR UPDATE`) y aplica solo la diferencia de kg, moviéndola de resumen si cambian campaña,
-  zafra o cultivo. Las fechas que vienen en el PATCH son la lista entera: las que traen `id` se conservan (con lo
+  zafra o cultivo (con entregas no se cambian: 409 `CONTRACT_HAS_DELIVERIES`, lo entregado quedó en el resumen
+  original). Las fechas que vienen en el PATCH son la lista entera: las que traen `id` se conservan (con lo
   entregado), las nuevas se crean y las que faltan se borran; en total no superan los kg del contrato (400
   `DELIVERY_EXCEEDS_CONTRACT`, también al bajar los kg). La zafra es opcional (el formulario no la pide); si viene,
   de la campaña. `amountValue` (kg / 100 × cotización por quintal) y `valueUsdQuote` (kg × USD por kg) los calcula
