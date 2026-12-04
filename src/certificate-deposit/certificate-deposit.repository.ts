@@ -54,12 +54,13 @@ export class CertificateDepositRepository {
   /**
    * What each sale contract still has pending (kg − kg already delivered by certificates, ≥ 0),
    * with the contracts locked (`FOR UPDATE`, in id order) so two certificates of the same contract
-   * do not both release its pending kg. Read before the new certificate rows are written.
+   * do not both release its pending kg. Read before the new certificate rows are written. A withdrawn
+   * contract (`isActive` false) already released what it had pending: 0.
    */
   async lockContractsPending(accountId: string, contractIds: string[], db: Db): Promise<Map<string, Prisma.Decimal>> {
     if (!contractIds.length) return new Map();
     const rows = await db.$queryRaw<{ id: string; kg: Prisma.Decimal; delivered: Prisma.Decimal }[]>`
-      SELECT c.id, c.kg,
+      SELECT c.id, CASE WHEN c."isActive" THEN c.kg ELSE 0 END AS kg,
              COALESCE((SELECT SUM(r."netKg")
                          FROM certificate_deposit_transports r
                          JOIN transport_documents td ON td.id = r."transportDocumentId"

@@ -1,7 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { HttpStatus } from '@nestjs/common';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
-import { AccountCategory, AccountStatus, CurrencyCode, LicenceStatus, UserRole, UserState } from '@prisma/client';
+import {
+  AccountCategory,
+  AccountStatus,
+  CurrencyCode,
+  LicenceSeatStatus,
+  LicenceStatus,
+  Prisma,
+  UserRole,
+  UserState,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CognitoService } from '../../cognito/cognito.service';
 import { normalizeEmail } from '../../common/dto/normalize-email';
@@ -271,7 +280,7 @@ export class AccountBusiness {
       }
       // Licenciador seats (Cat B/C): never below an assigned seat (see assertLicenceAmount).
       if (dto.amountLicencesAllowed !== undefined) {
-        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat());
+        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat(tx, target.id));
       }
       await tx.licence.update({
         where: { id: target.id },
@@ -289,13 +298,13 @@ export class AccountBusiness {
     });
   }
 
-  /**
-   * Highest seat number of the licence assigned in the licenciador. The seats live in
-   * feat/licenciador-back (`licence_seats`): without them no seat is assigned. When both branches
-   * meet, this reads `licence_seats` (ASSIGNED) of the licence inside the transaction.
-   */
-  private async highestAssignedSeat(): Promise<number> {
-    return 0;
+  /** Highest seat number of the licence assigned in the licenciador (`licence_seats`), 0 if none. */
+  private async highestAssignedSeat(tx: Prisma.TransactionClient, licenceId: string): Promise<number> {
+    const { _max } = await tx.licenceSeat.aggregate({
+      where: { licenceId, status: LicenceSeatStatus.ASSIGNED },
+      _max: { seatNumber: true },
+    });
+    return _max.seatNumber ?? 0;
   }
 
   async getLimits(accountId: string) {
