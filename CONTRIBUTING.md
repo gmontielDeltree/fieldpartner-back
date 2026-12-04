@@ -71,8 +71,10 @@ npm run start:dev             # http://localhost:4001
   `chore/kan-<n>-…`. Commits con el número de la tarjeta (`feat(kan-80): …`).
 - Antes de cambiar `schema.prisma` o crear una migración, avisá al resto: dos ramas con
   migraciones a la vez se pisan (ver § 3).
-- PR a `main` con revisión de otra persona. CI tiene que estar en verde. Si `main` avanzó,
-  actualizá tu rama (`git merge origin/main` o rebase) antes de mergear.
+- **Nada se pushea directo a `main`** (está protegida, ver § 4). Pusheás tu rama y abrís un PR
+  a `main`. Lo revisa otra persona y se mergea desde GitHub cuando CI está en verde y tiene la
+  aprobación. Si `main` avanzó, actualizá tu rama (`git merge origin/main`) antes de mergear.
+- Después del merge, borrá la rama y bajá `main` (`git switch main && git pull`).
 
 ### Antes de abrir el PR
 
@@ -145,8 +147,15 @@ geometría y el índice parcial de nombres de lote de PostGIS).
 | Build, tests y lint | `npm ci`, `prisma generate`, `npm run build`, `npm run lint:check` (sin `--fix`), `npm test` |
 | Migraciones | las de `main` no se modificaron y las nuevas van al final (`db:check-migrations`), todas corren sobre un Postgres + PostGIS vacío, el resultado coincide con `schema.prisma` (`db:check-drift`) y `seed.sql` corre dos veces sin error |
 
-Para que nadie mergee con CI en rojo, activá en GitHub una regla de protección de `main`
-(Settings → Branches): PR obligatorio, una aprobación y los dos jobs como checks requeridos.
+`main` está protegida en GitHub (Settings → Branches):
+
+- PR obligatorio, con una aprobación de otra persona; si después se pushean commits nuevos, la
+  aprobación se descarta;
+- los dos jobs (`Build, tests y lint` y `Migraciones`) son checks requeridos y la rama tiene que
+  estar al día con `main`;
+- no se permite force push ni borrar `main`.
+
+Así ninguna migración rota ni ningún test en rojo llega a la base de nadie.
 
 ## 5. Jira (tablero KAN)
 
