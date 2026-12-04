@@ -1,4 +1,6 @@
 import { AccountCategory, UserRole } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { AccountBusiness } from './account.business';
 import { BusinessException } from '../../common/exceptions/business.exception';
 import { CreateAccountDto } from '../dto/create-account.dto';
@@ -29,7 +31,7 @@ describe('AccountBusiness.executeCreate', () => {
         amountLicencesAllowed: 10,
       },
       user: {
-        email: 'New@Test.com',
+        email: ' New@Test.com ',
         username: 'newuser',
         password: 'Secret123!',
         language: 'es',
@@ -102,7 +104,7 @@ describe('AccountBusiness.executeCreate', () => {
     expect(cognito.registerAdminUser).toHaveBeenCalledTimes(1);
     expect(cognito.registerAdminUser).toHaveBeenCalledWith(
       expect.objectContaining({
-        email: 'New@Test.com',
+        email: 'new@test.com',
         username: 'newuser',
         password: 'Secret123!',
         language: 'es',
@@ -148,6 +150,24 @@ describe('AccountBusiness.executeCreate', () => {
     });
   });
 
+  it.each([AccountCategory.A, AccountCategory.B, AccountCategory.C])(
+    'Cat %s: the ADMIN is stored, looked up and sent to Cognito trimmed and in lower case (as the login looks it up)',
+    async (category) => {
+      tx.company.create.mockResolvedValue({ id: 'co-1' });
+      await business.executeCreate({ ...dtoCatB(), category, company: { fantasyName: 'Acme' } } as CreateAccountDto);
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { email: 'new@test.com' } }));
+      expect(cognito.registerAdminUser.mock.calls[0][0].email).toBe('new@test.com');
+      expect(tx.user.create.mock.calls[0][0].data.email).toBe('new@test.com');
+    },
+  );
+
+  it('the body: the ADMIN email is trimmed and lower-cased before validation', async () => {
+    const dto = plainToInstance(CreateAccountDto, dtoCatB());
+    expect(dto.user?.email).toBe('new@test.com');
+    expect(await validate(dto)).toEqual([]);
+  });
+
   it('forces the created user role to ADMIN (role is never taken from the request)', async () => {
     await business.executeCreate(dtoCatB());
 
@@ -171,7 +191,7 @@ describe('AccountBusiness.executeCreate', () => {
     await expect(business.executeCreate(dtoCatB())).rejects.toThrow('db down');
 
     expect(cognito.registerAdminUser).toHaveBeenCalledTimes(1);
-    expect(cognito.deleteUser).toHaveBeenCalledWith('New@Test.com');
+    expect(cognito.deleteUser).toHaveBeenCalledWith('new@test.com');
   });
 
   it('rejects with 409 and never calls Cognito when the email already exists locally', async () => {

@@ -4,6 +4,7 @@ import { BusinessErrorCode, BusinessException } from '../../common/exceptions/bu
 import { AccountCategory, AccountStatus, CurrencyCode, LicenceStatus, UserRole, UserState } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CognitoService } from '../../cognito/cognito.service';
+import { normalizeEmail } from '../../common/dto/normalize-email';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { UpdateCountersDto } from '../dto/update-counters.dto';
 import { ACCOUNT_DETAIL_SELECT, toAccountDetail } from '../dto/account-detail.dto';
@@ -40,18 +41,22 @@ export class AccountBusiness {
         throw new BadRequestException('maxHectares is required and must be > 0 for Category B/C accounts');
     }
 
+    // The ADMIN's email is stored and sent to Cognito trimmed and in lower case, as the login
+    // looks it up (with capitals the ADMIN could never log in).
+    const adminEmail = dto.user ? normalizeEmail(dto.user.email) : undefined;
+
     // Pre-check: fail fast if the email already exists in the DB.
     // This avoids an unnecessary Cognito API call when the email is already taken locally,
     // and provides a clear 409 instead of a constraint error from Prisma.
-    if (dto.user?.email) {
+    if (adminEmail) {
       const existing = await this.prisma.user.findUnique({
-        where:  { email: dto.user.email.toLowerCase() },
+        where:  { email: adminEmail },
         select: { id: true },
       });
       if (existing) {
         throw new BusinessException(
           BusinessErrorCode.EMAIL_ALREADY_REGISTERED,
-          `El email ${dto.user.email} ya tiene una cuenta registrada`,
+          `El email ${adminEmail} ya tiene una cuenta registrada`,
           HttpStatus.CONFLICT,
         );
       }
@@ -63,7 +68,7 @@ export class AccountBusiness {
     let cognitoId: string | undefined;
     if (dto.user) {
       const cognitoResult = await this.cognito.registerAdminUser({
-        email:    dto.user.email,
+        email:    adminEmail,
         username: dto.user.username,
         password: dto.user.password,
         language: dto.user.language,
@@ -116,7 +121,7 @@ export class AccountBusiness {
             data: {
               licenceId:  licence.id,
               cognitoId:  cognitoId,
-              email:      dto.user.email,
+              email:      adminEmail,
               username:   dto.user.username,
               language:   dto.user.language,
               role:       UserRole.ADMIN,
@@ -179,7 +184,7 @@ export class AccountBusiness {
             data: {
               licenceId: licence.id,
               cognitoId: cognitoId,
-              email: dto.user.email,
+              email: adminEmail,
               username: dto.user.username,
               language: dto.user.language,
               role: UserRole.ADMIN,
@@ -202,8 +207,8 @@ export class AccountBusiness {
       });
     } catch (error) {
       // DB failed — delete the Cognito user to avoid orphaned registrations
-      if (cognitoId && dto.user?.email) {
-        await this.cognito.deleteUser(dto.user.email);
+      if (cognitoId && adminEmail) {
+        await this.cognito.deleteUser(adminEmail);
       }
       throw error;
     }

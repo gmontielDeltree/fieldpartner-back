@@ -4,6 +4,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AccountCategory, AccountStatus } from '@prisma/client';
+import { NormalizeEmail } from '../../common/dto/normalize-email';
 
 export class CreateCompanyDto {
   @IsString() @IsNotEmpty() fantasyName: string;
@@ -31,7 +32,7 @@ export class CreateLicenceForAccountDto {
 }
 
 export class CreateAdminUserDto {
-  @IsEmail() @IsNotEmpty()
+  @NormalizeEmail() @IsEmail() @IsNotEmpty()
   email: string;
 
   @IsString() @IsNotEmpty()
