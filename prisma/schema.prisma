@@ -617,7 +617,7 @@ model Input {
   accountId               String?
   account                 Account?   @relation(fields: [accountId], references: [id])
   countryId               String?
-  country                 Country?   @relation(fields: [countryId], references: [id])
+  country                 Country?   @relation(fields: [countryId], references: [id], onDelete: Restrict)
   replacementId           String?
   replacement             Input?     @relation("InputReplacement", fields: [replacementId], references: [id])
   replacedBy              Input[]    @relation("InputReplacement")
@@ -645,11 +645,11 @@ model Input {
   documentFile            String?
   documentFileName        String?
   inputTypeId             Int?
-  inputType               InputType? @relation(fields: [inputTypeId], references: [id])
+  inputType               InputType? @relation(fields: [inputTypeId], references: [id], onDelete: Restrict)
   categoryId              String?
-  category                Category?  @relation(fields: [categoryId], references: [id])
+  category                Category?  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   cropId                  String?
-  crop                    Crop?      @relation(fields: [cropId], references: [id])
+  crop                    Crop?      @relation(fields: [cropId], references: [id], onDelete: Restrict)
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
 
@@ -687,7 +687,7 @@ model Zone {
   accountId   String
   account     Account  @relation(fields: [accountId], references: [id])
   countryId   String?
-  country     Country? @relation(fields: [countryId], references: [id])
+  country     Country? @relation(fields: [countryId], references: [id], onDelete: Restrict)
   name        String
   description String?
   createdAt   DateTime @default(now())
@@ -752,7 +752,7 @@ model Field {
   accountId        String
   account          Account                                    @relation(fields: [accountId], references: [id])
   countryId        String?
-  country          Country?                                   @relation(fields: [countryId], references: [id])
+  country          Country?                                   @relation(fields: [countryId], references: [id], onDelete: Restrict)
   name             String
   geometry         Unsupported("geometry(MultiPolygon,4326)")
   hectares         Float?                                     @default(dbgenerated("(st_area((geometry)::geography) / (10000)::double precision)"))

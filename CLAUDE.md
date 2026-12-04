@@ -63,6 +63,13 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
    - **Catálogos globales** (country, category, entity-category, crop, movement-type, input-type, licence-type,
      type-device, system, feature-module, menu-module y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
      solo `@Roles(UserRole.GENERAL_ADMIN)`.
+     Las FK hacia un catálogo son `RESTRICT` (nunca el `SET NULL` que Prisma pone por defecto en una
+     relación opcional) y borrar una entrada en uso da 409 `CATALOG_IN_USE` con un mensaje en
+     español (`deleteUnlessInUse(..., BusinessErrorCode.CATALOG_IN_USE)`). Las referencias por
+     código, sin FK, se revisan antes de borrar: el `countryCode` de cuentas, licencias, sociedades,
+     depósitos, terceros y órdenes de compra, y el código de `entity-category` en terceros y cartas
+     de porte. Lo cubre `src/auth/catalog-in-use.spec.ts`; todo catálogo nuevo se agrega ahí.
+     Excepción: los permisos de menú (`user_menu_permissions`) se borran en cascada con su menú.
      No confundir `category` (categorías de **insumos**, `Input.categoryId`) con
      `entity-category` (categorías de **terceros**: contratista, proveedor…; las apps la
      buscan por `code`, el `idCategory` de CouchDB) (KAN-70).

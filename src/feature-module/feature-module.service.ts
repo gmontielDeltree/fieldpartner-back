@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { FeatureModuleRepository } from './feature-module.repository';
 import { CreateFeatureModuleDto } from './dto/create-feature-module.dto';
 import { UpdateFeatureModuleDto } from './dto/update-feature-module.dto';
@@ -29,6 +31,10 @@ export class FeatureModuleService {
   // A module with menus is protected by the FK (Restrict) → P2003 → 409.
   async remove(id: string) {
     await this.findOne(id);
-    return this.featureModuleRepository.remove(id);
+    return deleteUnlessInUse(
+      () => this.featureModuleRepository.remove(id),
+      'No se puede borrar el módulo: lo usan menús',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }

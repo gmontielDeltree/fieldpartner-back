@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { LicenceTypeRepository } from './licence-type.repository';
 import { CreateLicenceTypeDto } from './dto/create-licence-type.dto';
 import { UpdateLicenceTypeDto } from './dto/update-licence-type.dto';
@@ -30,6 +32,10 @@ export class LicenceTypeService {
   // (P2003) y el GlobalExceptionFilter lo traduce; no se borra en cascada.
   async remove(id: string) {
     await this.findOne(id);
-    return this.licenceTypeRepository.remove(id);
+    return deleteUnlessInUse(
+      () => this.licenceTypeRepository.remove(id),
+      'No se puede borrar el tipo de licencia: lo usan licencias',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }
