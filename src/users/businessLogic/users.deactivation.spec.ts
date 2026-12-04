@@ -87,6 +87,21 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
       expect(calls).toEqual([]);
     });
 
+    it('licenciador: the administrator of an ASSIGNED seat is released from the licenciador (409, nothing touched)', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ licenceSeat: { seatNumber: 4, status: 'ASSIGNED' } }));
+      const error = await business.executeDeactivate('usr-1', generalAdmin).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'LICENCE_SEAT_ADMIN', details: { seatNumber: 4 } }));
+      expect(calls).toEqual([]);
+    });
+
+    it('licenciador: the former administrator of a RELEASED seat (already INACTIVE) is deactivated as usual', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        target({ state: UserState.INACTIVE, licenceSeat: { seatNumber: 4, status: 'RELEASED' } }),
+      );
+      await expect(business.executeDeactivate('usr-1', generalAdmin)).resolves.toMatchObject({ state: 'INACTIVE' });
+    });
+
     it('an ADMIN cannot reach another account (404)', async () => {
       prisma.user.findUnique.mockResolvedValue(target({ licence: { accountId: 'acc-OTHER' } }));
       await expect(business.executeDeactivate('usr-1', accountAdmin)).rejects.toBeInstanceOf(NotFoundException);
@@ -165,6 +180,16 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
 
       expect(error.code).toBe('INVALID_USER_STATE');
       expect(error.getStatus()).toBe(409);
+      expect(calls).toEqual([]);
+    });
+
+    it('licenciador: the former administrator of a RELEASED seat comes back only with its seat (409, nothing touched)', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        target({ state: UserState.INACTIVE, licenceSeat: { seatNumber: 2, status: 'RELEASED' } }),
+      );
+      const error = await business.executeReactivate('usr-1', generalAdmin).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'LICENCE_SEAT_ADMIN', details: { seatNumber: 2 } }));
       expect(calls).toEqual([]);
     });
 

@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { LicenceStatus, UserRole, UserState } from '@prisma/client';
+import { LicenceSeatStatus, LicenceStatus, UserRole, UserState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { CognitoService } from '../../cognito/cognito.service';
 import { Caller } from '../../auth/roles.guard';
@@ -164,6 +164,17 @@ export class UsersBusiness {
     if (caller.role !== UserRole.GENERAL_ADMIN && target.role === UserRole.GENERAL_ADMIN) {
       throw new ForbiddenException('No podés desactivar a un administrador general');
     }
+    // The administrator of an assigned licenciador seat: deactivating it here would leave the seat
+    // ASSIGNED with nobody able to use it. Releasing the seat (which deactivates it) is done from the
+    // licenciador, where whoever manages the seats decides what happens to the licensee's data.
+    if (target.licenceSeat?.status === LicenceSeatStatus.ASSIGNED) {
+      throw new BusinessException(
+        BusinessErrorCode.LICENCE_SEAT_ADMIN,
+        `Es el administrador del lugar ${target.licenceSeat.seatNumber} del licenciador: para darlo de baja, liberá el lugar desde el licenciador`,
+        HttpStatus.CONFLICT,
+        { seatNumber: target.licenceSeat.seatNumber },
+      );
+    }
 
     // SUSPENDED and CANCELLED are reserved states that nobody writes today; deactivating them would
     // leave them INACTIVE and then reactivable (decided 03-12-2026: 409, like the reactivation).
@@ -208,6 +219,17 @@ export class UsersBusiness {
         'Solo se puede reactivar un usuario inactivo',
         HttpStatus.CONFLICT,
         { state: target.state },
+      );
+    }
+
+    // A released seat's former administrator only comes back with its seat (assigning it again to
+    // the same email from the licenciador); on its own it would be a PENDING user without a seat.
+    if (target.licenceSeat?.status === LicenceSeatStatus.RELEASED) {
+      throw new BusinessException(
+        BusinessErrorCode.LICENCE_SEAT_ADMIN,
+        `Era el administrador del lugar ${target.licenceSeat.seatNumber} del licenciador, que se liberó: para reactivarlo, volvé a asignarle el lugar desde el licenciador`,
+        HttpStatus.CONFLICT,
+        { seatNumber: target.licenceSeat.seatNumber },
       );
     }
 

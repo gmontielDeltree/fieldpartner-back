@@ -97,6 +97,7 @@ describe('LicenceSeatBusiness (licenciador)', () => {
       registerAdminUser: jest.fn().mockResolvedValue({ cognitoId: 'cog-new' }),
       deleteUser: jest.fn().mockResolvedValue(undefined),
       adminDisableUser: jest.fn().mockResolvedValue(undefined),
+      adminEnableUser: jest.fn().mockResolvedValue(undefined),
       globalSignOut: jest.fn().mockResolvedValue(undefined),
     };
     tx = {
@@ -268,6 +269,41 @@ describe('LicenceSeatBusiness (licenciador)', () => {
       expect(cognito.registerAdminUser).toHaveBeenCalled();
       expect(tx.licenceSeat.upsert.mock.calls[0][0].update).toMatchObject({ status: 'ASSIGNED', releasedAt: null });
     });
+
+    describe('a RELEASED seat that keeps its former administrator (INACTIVE)', () => {
+      beforeEach(() => {
+        repository.findSeat.mockResolvedValue(
+          seatRow({ status: 'RELEASED', assignedAt: null, adminUser: admin({ state: 'INACTIVE' }) }),
+        );
+        tx.licenceSeat.findUnique.mockResolvedValue({ id: 'seat-1', status: 'RELEASED', adminUserId: 'usr-old' });
+      });
+
+      it('same email: reactivates it (Cognito enabled, PENDING) instead of a 409 EMAIL_ALREADY_REGISTERED', async () => {
+        await business.assign('acc-1', 2, assignDto({ email: ' Old@Coop.com', password: undefined, username: 'Vuelve' }));
+
+        expect(prisma.user.findUnique).not.toHaveBeenCalled();
+        expect(cognito.registerAdminUser).not.toHaveBeenCalled();
+        expect(cognito.adminEnableUser).toHaveBeenCalledWith('old@coop.com');
+        expect(tx.user.create).not.toHaveBeenCalled();
+        expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'usr-old' }, data: { state: 'PENDING', username: 'Vuelve' } });
+        expect(tx.licenceSeat.upsert.mock.calls[0][0].update).toMatchObject({ status: 'ASSIGNED', adminUserId: 'usr-old' });
+        expect(cognito.adminDisableUser).not.toHaveBeenCalled();
+      });
+
+      it('same email, database fails: Cognito blocks it again', async () => {
+        tx.licenceSeat.upsert.mockRejectedValue(new Error('db down'));
+        await expect(business.assign('acc-1', 2, assignDto({ email: 'old@coop.com' }))).rejects.toThrow('db down');
+        expect(cognito.adminDisableUser).toHaveBeenCalledWith('old@coop.com');
+      });
+
+      it('another email: creates the new administrator; the former one stays INACTIVE', async () => {
+        await business.assign('acc-1', 2, assignDto());
+        expect(cognito.adminEnableUser).not.toHaveBeenCalled();
+        expect(tx.user.create).toHaveBeenCalled();
+        expect(tx.user.update).not.toHaveBeenCalled();
+        expect(tx.licenceSeat.upsert.mock.calls[0][0].update).toMatchObject({ adminUserId: 'usr-new' });
+      });
+    });
   });
 
   describe('assign on an assigned seat', () => {
@@ -317,7 +353,6 @@ describe('LicenceSeatBusiness (licenciador)', () => {
       expect(update.where).toEqual({ id: 'seat-1' });
       expect(update.data).toMatchObject({
         status: 'RELEASED',
-        adminUserId: null,
         zoneId: null,
         cooperativeCategoryId: null,
         fantasyName: null,
@@ -325,6 +360,8 @@ describe('LicenceSeatBusiness (licenciador)', () => {
         assignedAt: null,
       });
       expect(update.data.releasedAt).toBeInstanceOf(Date);
+      // The former administrator stays linked (INACTIVE): the same email can get the seat back.
+      expect(update.data).not.toHaveProperty('adminUserId');
       expect(seat).toMatchObject({ status: 'AVAILABLE', assigned: false });
       expect(cognito.adminDisableUser).toHaveBeenCalledWith('old@coop.com');
       expect(cognito.globalSignOut).toHaveBeenCalledWith('old@coop.com');

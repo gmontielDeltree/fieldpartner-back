@@ -44,6 +44,8 @@ export enum BusinessErrorCode {
   LICENCE_SEAT_NOT_ASSIGNED  = 'LICENCE_SEAT_NOT_ASSIGNED',
   /** Licenciador: the seat changed while it was being assigned (another assignment won). */
   LICENCE_SEAT_CHANGED       = 'LICENCE_SEAT_CHANGED',
+  /** Licenciador: the user administers a seat; its state is changed from the licenciador (assign/release). */
+  LICENCE_SEAT_ADMIN         = 'LICENCE_SEAT_ADMIN',
   /** Stored licence status change not allowed (ACTIVE ↔ SUSPENDED, ACTIVE ↔ INACTIVE). */
   INVALID_LICENCE_STATE_TRANSITION = 'INVALID_LICENCE_STATE_TRANSITION',
   /** The new end date is not after today, or not after the start date. */

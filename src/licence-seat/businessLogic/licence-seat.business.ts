@@ -34,7 +34,10 @@ interface SeatContext {
  *   menu, as the legacy did). The administrator is a USER of the Cat B/C account: it must not
  *   manage the account's seats (the licenciador only lets ADMINs in, see CHANNEL_ALLOWED_ROLES).
  *   Editing with the same email keeps it; another email deactivates it and creates the new one.
- * - Releasing deactivates the administrator and clears the licensee.
+ * - Releasing deactivates the administrator and clears the licensee. The released seat keeps the link
+ *   to its former administrator (INACTIVE): assigning the seat again to the same email reactivates
+ *   that user instead of failing because the email exists, and /users does not reactivate it on its
+ *   own (UsersBusiness).
  *
  * Writes lock the licence (`FOR UPDATE`) so two assignments of the same licence are serialized.
  * Cognito goes first on creation and is compensated (deleted) if the database fails; disabling a
@@ -110,10 +113,18 @@ export class LicenceSeatBusiness {
     const before = await this.repository.findSeat(licence.id, seatNumber);
     const currentAdmin = before?.status === LicenceSeatStatus.ASSIGNED ? before.adminUser : null;
     const keepsAdmin = currentAdmin?.email === email;
+    // The seat was released and comes back to the same administrator: reactivate it (PENDING).
+    const formerAdmin = before?.status === LicenceSeatStatus.RELEASED ? before.adminUser : null;
+    const reactivatesAdmin = formerAdmin?.email === email;
 
     let createdCognitoUser = false;
+    let reenabledCognitoUser = false;
     let cognitoId: string | undefined;
-    if (!keepsAdmin) {
+    if (reactivatesAdmin) {
+      // Cognito first, as in POST /users/:id/reactivate; undone below if the database fails.
+      await this.cognito.adminEnableUser(email);
+      reenabledCognitoUser = true;
+    } else if (!keepsAdmin) {
       if (!dto.password) {
         throw new BadRequestException(
           'La contraseña es obligatoria para crear el usuario administrador de la licencia',
@@ -153,6 +164,10 @@ export class LicenceSeatBusiness {
           if (currentAdmin.username !== username) {
             await tx.user.update({ where: { id: currentAdmin.id }, data: { username } });
           }
+        } else if (reactivatesAdmin && formerAdmin) {
+          // Back to PENDING: its next login takes a place of the licence, like any reactivation.
+          await tx.user.update({ where: { id: formerAdmin.id }, data: { state: UserState.PENDING, username } });
+          adminUserId = formerAdmin.id;
         } else {
           if (currentAdmin) await this.deactivateUser(tx, currentAdmin.id);
           adminUserId = await this.createAdmin(tx, account, licence, { cognitoId: cognitoId as string, email, username });
@@ -176,8 +191,9 @@ export class LicenceSeatBusiness {
         });
       });
     } catch (error) {
-      // DB failed — remove the Cognito user to avoid orphaned registrations.
+      // DB failed — remove the Cognito user to avoid orphaned registrations (or block it again).
       if (createdCognitoUser) await this.cognito.deleteUser(email);
+      if (reenabledCognitoUser) await this.cognito.adminDisableUser(email).catch(() => undefined);
       throw error;
     }
 
@@ -208,7 +224,7 @@ export class LicenceSeatBusiness {
         where: { id: locked.id },
         data: {
           status: LicenceSeatStatus.RELEASED,
-          adminUserId: null,
+          // Kept (INACTIVE): reassigning the seat to the same email reactivates it.
           zoneId: null,
           cooperativeCategoryId: null,
           ...Object.fromEntries(LICENSEE_FIELDS.map((field) => [field, null])),

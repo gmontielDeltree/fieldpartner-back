@@ -1,7 +1,7 @@
 // `@nestjs/mapped-types` is ESM only: Jest cannot load it (see CLAUDE.md § 3).
 jest.mock('@nestjs/mapped-types', () => ({ PartialType: (c: unknown) => c }));
 
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { ROLES_KEY } from '../auth/roles.decorator';
 import { ACCOUNT_DATA_ROLES } from '../auth/account-scope';
@@ -66,6 +66,10 @@ describe('CooperativeCategoryService (account scoping)', () => {
     delegate.delete.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('fk', { code: 'P2003', clientVersion: 'test' }),
     );
-    await expect(service.remove('c1', admin)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.remove('c1', admin)).rejects.toMatchObject({
+      code: 'RECORD_IN_USE',
+      status: 409,
+      message: 'No se puede borrar la categoría: la usan lugares asignados del licenciador',
+    });
   });
 });
