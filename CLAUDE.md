@@ -44,8 +44,12 @@ Responsabilidad de cada capa:
   Un service que inyecta `PrismaService` es un error de estructura.
 - Los errores de negocio usan `BusinessException` + `BusinessErrorCode`
   (`src/common/exceptions/business.exception.ts`). Los errores de Prisma (P2002 → 409,
-  P2003 → 409/400, P2025 → 404) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
-  a mano salvo para dar un mensaje más específico.
+  P2025 → 404, P2003 → 409 `RECORD_IN_USE` en un `DELETE` —el registro sigue referenciado— y 400
+  `INVALID_REFERENCE` en el resto) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
+  a mano salvo para dar un mensaje más específico: `deleteUnlessInUse(() => repo.remove(id),
+  '<mensaje>')` (`common/exceptions/in-use.ts`) da 409 `RECORD_IN_USE` (o el código que se le pase)
+  con un mensaje en español y sin ids. Nada de `ConflictException` con texto en inglés: el filtro
+  la contestaría como `DUPLICATE_ENTRY`.
 - Al agregar un módulo: registrarlo en `app.module.ts` y actualizar la lista de módulos del
   `CLAUDE.md` del workspace.
 
@@ -212,8 +216,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   scoping de `src/zone/`. Necesitan `fullName` o `businessName`; `categories` son códigos de
   `entity_categories` (los desconocidos dan 400). CUIT (`taxCode`) y documento son únicos por cuenta
   (P2002 → 409; varios `null` conviven). Las FK que apuntan a un tercero (órdenes, salidas de campo,
-  contratos) son `RESTRICT`: borrar uno en uso da 409 desde el servicio (el filtro global mapearía
-  P2003 a 400 "referencia inexistente").
+  contratos) son `RESTRICT`: borrar uno en uso da 409 `RECORD_IN_USE` desde el servicio.
 - **Órdenes de compra (KAN-72):** `/purchase-orders` (`?orderNumber=` busca por número). El alta toma
   el número del numerador PURCHASE_ORDER **dentro de la misma transacción** que escribe la orden y
   sus líneas (`NumeratorRepository.takeNext(..., tx)`; si falla, el número vuelve con el rollback).
