@@ -418,6 +418,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 - Antes de dar algo por terminado: `npm run build`, `npm test` y `npm run lint` (0 warnings);
   si hubo cambios de schema, también `npm run db:check-drift`. CI (`npm run lint:check`, sin
   `--fix`) corre lo mismo en cada PR.
+- Nada va directo a `main`: rama `feat|fix|chore/kan-<n>-…` → push → PR a `main`, con una
+  aprobación y CI en verde (`main` está protegida; `CONTRIBUTING.md` § 2 y § 4).
   Si `start:dev` está corriendo y `build` falla con `ENOTEMPTY` en `dist/`, usar
   `npx tsc --noEmit -p tsconfig.json`.
 
