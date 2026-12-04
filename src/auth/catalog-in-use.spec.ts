@@ -115,3 +115,23 @@ describe('Global catalogs: deleting an entry in use', () => {
     expect(await new CropService(repository as any).remove('x')).toEqual({ id: 'x' });
   });
 });
+
+describe('Global catalogs: names that must not repeat (e2e 2026-12)', () => {
+  const uniqueViolation = () =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' });
+
+  it.each([
+    ['crops', (r: any) => new CropService(r), 'Ya existe un cultivo con ese nombre'],
+    ['movement types', (r: any) => new MovementTypeService(r), 'Ya existe un tipo de movimiento con ese nombre'],
+  ])('%s: a repeated name (create or update) → 409 DUPLICATE_ENTRY saying what is repeated', async (_, build, message) => {
+    const repository = {
+      findOne: jest.fn().mockResolvedValue({ id: 'x' }),
+      create: jest.fn().mockRejectedValue(uniqueViolation()),
+      update: jest.fn().mockRejectedValue(uniqueViolation()),
+    };
+    const service = build(repository) as any;
+    for (const call of [service.create({}), service.update('x', {})]) {
+      expect(await errorOf(call)).toEqual({ status: 409, code: 'DUPLICATE_ENTRY', message });
+    }
+  });
+});

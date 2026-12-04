@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { BusinessErrorCode } from '../common/exceptions/business.exception';
 import { deleteUnlessInUse } from '../common/exceptions/in-use';
+import { writeUnlessDuplicate } from '../common/exceptions/duplicate';
 import { MovementTypeRepository } from './movement-type.repository';
 import { CreateMovementTypeDto } from './dto/create-movement-type.dto';
 import { UpdateMovementTypeDto } from './dto/update-movement-type.dto';
@@ -10,7 +11,7 @@ export class MovementTypeService {
   constructor(private readonly movementTypeRepository: MovementTypeRepository) {}
 
   create(dto: CreateMovementTypeDto) {
-    return this.movementTypeRepository.create(dto);
+    return writeUnlessDuplicate(() => this.movementTypeRepository.create(dto), 'Ya existe un tipo de movimiento con ese nombre');
   }
 
   findAll() {
@@ -25,7 +26,7 @@ export class MovementTypeService {
 
   async update(id: string, dto: UpdateMovementTypeDto) {
     await this.findOne(id);
-    return this.movementTypeRepository.update(id, dto);
+    return writeUnlessDuplicate(() => this.movementTypeRepository.update(id, dto), 'Ya existe un tipo de movimiento con ese nombre');
   }
 
   async remove(id: string) {

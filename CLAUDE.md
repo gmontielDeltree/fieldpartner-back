@@ -179,7 +179,10 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   se agrega a la lista de `scripts/lib/migration-tools.ts`. Detalle en `CONTRIBUTING.md` § 3.
 - **Nombres únicos sin distinguir mayúsculas:** índices únicos sobre `lower(...)` escritos a mano en
   la migración (Prisma no los expresa y `migrate diff` no los ve, así que no hace falta sumarlos a
-  `migration-tools.ts`): `zones_accountId_name_key` (`accountId`, `lower(name)`). La API responde 409
+  `migration-tools.ts`): `zones_accountId_name_key` (`accountId`, `lower(name)`),
+  `crops_descriptionES_key` (`lower("descriptionES")`) y `movement_types_name_key` (`lower(name)`;
+  el front compara los tipos de movimiento por nombre). `seed.sql` usa `ON CONFLICT DO NOTHING` sin
+  target para no chocar con un cultivo o tipo que ya exista con otro id. La API responde 409
   `DUPLICATE_ENTRY` con un mensaje que dice qué se repite (`writeUnlessDuplicate`,
   `common/exceptions/duplicate.ts`).
 - Ids: `String @id @default(uuid())`, salvo catálogos existentes con `Int autoincrement`
