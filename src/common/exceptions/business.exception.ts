@@ -24,6 +24,8 @@ export enum BusinessErrorCode {
   ACCOUNT_CHANNEL_NOT_ALLOWED = 'ACCOUNT_CHANNEL_NOT_ALLOWED',
   /** The account status change is not in the allowed table (CANCELLED is terminal, nobody goes back to PENDING). */
   INVALID_ACCOUNT_STATE_TRANSITION = 'INVALID_ACCOUNT_STATE_TRANSITION',
+  /** The account is CANCELLED (terminal): its licence can no longer change. */
+  ACCOUNT_CANCELLED          = 'ACCOUNT_CANCELLED',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',
@@ -87,6 +89,8 @@ export enum BusinessErrorCode {
   // ── Cereal sale contracts (KAN-73) ────────────────────────────────────────
   /** The delivery dates of a sale contract add up to more kg than the contract. */
   DELIVERY_EXCEEDS_CONTRACT  = 'DELIVERY_EXCEEDS_CONTRACT',
+  /** The contract already has deliveries: its campaign, zafra and crop no longer change. */
+  CONTRACT_HAS_DELIVERIES    = 'CONTRACT_HAS_DELIVERIES',
 
   // ── Transport documents (KAN-73) ──────────────────────────────────────────
   /** The transport document is in a deposit certificate (DELIVERED): it can no longer change. */

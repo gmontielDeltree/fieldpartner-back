@@ -64,6 +64,30 @@ export function assertLicenceEndDate(endDate: Date, startDate: Date, now = Date.
   }
 }
 
+/** A CANCELLED account is terminal: its licence is not renewed, suspended nor resized. */
+export function assertAccountNotCancelled(status: AccountStatus): void {
+  if (status !== AccountStatus.CANCELLED) return;
+  throw new BusinessException(
+    BusinessErrorCode.ACCOUNT_CANCELLED,
+    'La cuenta está dada de baja (CANCELLED): su licencia ya no se puede modificar',
+    HttpStatus.CONFLICT,
+  );
+}
+
+/**
+ * Licenciador seats (`amountLicencesAllowed`, seats 1..N of a Cat B/C licence): never below the
+ * highest assigned seat, or that seat (and its licensee) would be left outside the licence.
+ */
+export function assertLicenceAmount(requested: number, highestAssignedSeat: number): void {
+  if (requested >= highestAssignedSeat) return;
+  throw new BusinessException(
+    BusinessErrorCode.LICENCE_SEATS_IN_USE,
+    `El lugar ${highestAssignedSeat} del licenciador está asignado: la licencia no puede quedar con ${requested} lugares`,
+    HttpStatus.CONFLICT,
+    { highestAssignedSeat, requested },
+  );
+}
+
 /** Seats: never below the users that already hold one (ACTIVE). */
 export function assertSeats(requested: number, inUse: number): void {
   if (requested < inUse) {

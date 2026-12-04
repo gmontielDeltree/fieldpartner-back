@@ -251,6 +251,28 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
       ]);
     });
 
+    it.each([
+      ['campaign and zafra', { campaignId: 'c2', zafra: '2026' }],
+      ['crop', { cropId: 'maiz' }],
+    ])('with deliveries, another %s is a 409 CONTRACT_HAS_DELIVERIES and nothing moves', async (_, body) => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 300]]));
+      const error = await business.update('csc-1', 'acc-1', body as any).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(
+        expect.objectContaining({ code: 'CONTRACT_HAS_DELIVERIES', details: { deliveredKg: 300 } }),
+      );
+      expect(contracts.deliveredKgOf).toHaveBeenCalledWith(['csc-1'], tx);
+      expect(contracts.update).not.toHaveBeenCalled();
+      expect(stock.commitCropWithin).not.toHaveBeenCalled();
+    });
+
+    it('with deliveries, the same campaign, zafra and crop can still be edited (kg, quotes…)', async () => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 300]]));
+      await business.update('csc-1', 'acc-1', { campaignId: 'c1', cropId: 'soja', kg: 1200 } as any);
+      expect(contracts.update).toHaveBeenCalled();
+      expect(stock.commitCropWithin).toHaveBeenCalled();
+    });
+
     it('without zafra in the body: the same campaign keeps it, another campaign goes without', async () => {
       contracts.lock.mockResolvedValue({ id: 'csc-1', accountId: 'acc-1', campaignId: 'c2', zafra: '2026', cropId: 'soja', kg: D(1000), quintalQuote: null, usdQuote: null });
       await business.update('csc-1', 'acc-1', { campaignId: 'c2', kg: 1000 } as any);

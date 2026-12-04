@@ -5,7 +5,8 @@ import { LicenceStatus } from '@prisma/client';
 export const WRITABLE_LICENCE_STATUSES = [LicenceStatus.ACTIVE, LicenceStatus.SUSPENDED, LicenceStatus.INACTIVE] as const;
 
 /**
- * PATCH /accounts/:id/licence (GENERAL_ADMIN, backoffice): renew/extend, seats and suspend/reactivate.
+ * PATCH /accounts/:id/licence (GENERAL_ADMIN, backoffice): renew/extend, seats (users and
+ * licenciador) and suspend/reactivate. A CANCELLED account is a 409.
  * Without `licenceId` it acts on the account's ACTIVE licence (else its most recent one).
  */
 export class UpdateLicenceDto {
@@ -22,6 +23,12 @@ export class UpdateLicenceDto {
   @IsInt()
   @Min(1)
   activeUsersAllowed?: number;
+
+  /** Licenciador seats of a Cat B/C licence (1..N); never below an assigned seat. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  amountLicencesAllowed?: number;
 
   @IsOptional()
   @IsIn(WRITABLE_LICENCE_STATUSES)
