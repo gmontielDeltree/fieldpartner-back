@@ -177,6 +177,11 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   origin/main` verifica que la rama no toque migraciones de main; CI corre los dos
   (`.github/workflows/ci.yml`). Un objeto escrito a mano que `migrate diff` proponga borrar
   se agrega a la lista de `scripts/lib/migration-tools.ts`. Detalle en `CONTRIBUTING.md` § 3.
+- **Nombres únicos sin distinguir mayúsculas:** índices únicos sobre `lower(...)` escritos a mano en
+  la migración (Prisma no los expresa y `migrate diff` no los ve, así que no hace falta sumarlos a
+  `migration-tools.ts`): `zones_accountId_name_key` (`accountId`, `lower(name)`). La API responde 409
+  `DUPLICATE_ENTRY` con un mensaje que dice qué se repite (`writeUnlessDuplicate`,
+  `common/exceptions/duplicate.ts`).
 - Ids: `String @id @default(uuid())`, salvo catálogos existentes con `Int autoincrement`
   (`InputType`). El id lo genera la DB; el front no lo envía.
   **Única excepción:** `MenuModule.id` es un `Int` elegido por el admin (sin autoincrement)
