@@ -36,6 +36,9 @@ export class AuthService {
     const result = await this.cognito.initiateAuth(email, dto.password, channel);
 
     if (isAuthChallenge(result)) {
+      // Cognito accepted the temporary password: check now that the user may log in, before it
+      // picks a new password that would be saved even if the login is then rejected.
+      await this.authBusiness.assertCanCompleteLogin(email, channel);
       return { challengeName: result.challengeName, session: result.session, email };
     }
     return this.authBusiness.completeLogin(email, result, channel);

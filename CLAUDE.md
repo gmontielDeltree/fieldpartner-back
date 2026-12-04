@@ -136,8 +136,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   backoffice. Sin `origin_jti` (revocación de tokens apagada en el pool) no se aplica y se avisa
   en el log. El `logout` solo borra la sesión si es la suya.
 - Cada request autenticado hace una lectura de `users` por `cognitoId` (sesión, estado del
-  usuario y de la cuenta): un usuario o cuenta desactivados pierden el acceso en el request
-  siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token.
+  usuario, de la cuenta y de la licencia): un usuario o cuenta desactivados pierden el acceso en el
+  request siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token. Con la
+  misma regla de licencia del login (`licenceRuleApplies` en `auth/session.ts`: canal
+  `fieldpartner_front`, o canal desconocido y usuario no `GENERAL_ADMIN` de una cuenta Cat A), una
+  licencia suspendida, inactiva o vencida corta la sesión abierta con 401 `LICENCE_EXPIRED`, en cada
+  request y en `/auth/refresh`.
+- Primer ingreso (`NEW_PASSWORD_REQUIRED`): cuando Cognito acepta la contraseña temporal, el login
+  revisa cuenta, canal, usuario, licencia y lugar (`assertCanCompleteLogin`) **antes** de devolver el
+  desafío: si no va a poder entrar, no llega a elegir una contraseña nueva.
 - Errores de Cognito con código propio (`USER_NOT_CONFIRMED`, `INVALID_CODE`, `CODE_EXPIRED`,
   `TOO_MANY_ATTEMPTS`, `EMAIL_NOT_VERIFIED`…). `forgot-password` y `resend-verification-code`
   contestan lo mismo para un email que no existe, y un código contra un email que no existe da
