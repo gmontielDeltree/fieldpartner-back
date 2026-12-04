@@ -110,7 +110,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
    y `ChannelGuard`), nunca del header `channel`: el header solo elige el app client al
    loguearse y nadie lo verifica después.
 8. **Throttling** más estricto (`@Throttle`) en endpoints sensibles o costosos (auth, altas
-   que llaman a Cognito).
+   que llaman a Cognito). El límite es por IP **y por ruta**. En `/auth`: 10/min en lo que prueba
+   una contraseña o un código o manda un email (login, complete-new-password, forgot/confirm…) y
+   60/min en `refresh` y `check-email`, que los fronts llaman solos (`src/auth/auth.throttle.spec.ts`).
 9. **Secretos** solo desde env; nunca loguear tokens, passwords ni respuestas de Cognito.
 
 ### Auth (KAN-66)
