@@ -373,14 +373,33 @@ Lo que sigue siendo decisión de negocio. Cada una dice qué pasa hoy.
 4. **Reserva sin dueño y `skipStock`:** `POST /stocks/reservations` (sin uso en el front), `releaseReserved` en el
    egreso manual «Labores» y `skipStock` en el retiro (el front ya no lo usa) mueven reservas o marcan retiros sin una
    orden detrás. ¿Se sacan? ¿El egreso debería controlar stock disponible (`actual − reservado`) en vez del actual?
-5. **Borrar la orden automática de una labor programada** desde `DELETE /withdrawal-orders/:id`: ¿409 («borrala desde
-   la labor») o se permite?
+5. ~~**Borrar la orden automática de una labor programada** desde `DELETE /withdrawal-orders/:id`.~~ Resuelta en
+   `fix/e2e-back` (prueba comercial de 12-2026): 409 `WITHDRAWAL_ORDER_OF_ACTIVITY` (se libera desde la labor) y 409
+   `WITHDRAWAL_ORDER_COMPLETED` para una orden completada.
 6. **Entregar más kilos que los contratados:** hoy no se bloquea y se informa `overDeliveredKg`. ¿Hay una tolerancia
    a partir de la cual bloquear (o avisar distinto)? Bajar los kg del contrato tampoco mira lo entregado.
 7. **Carta de porte `ISSUED`:** ¿existe en el proceso o se saca del enum? ¿Se anula un certificado cargado por error
    (hoy no hay salida de `DELIVERED`)?
 8. **Login con licencia suspendida:** hoy da el mismo código que vencida (`LICENCE_EXPIRED`, con otro mensaje). ¿Se
    separa en `LICENCE_SUSPENDED` para que el front muestre otra pantalla?
+9. **Permisos de menú en la API** (prueba comercial de 12-2026): hoy la API solo mira el rol; un `USER` sin el menú
+   de órdenes de compra hizo `GET /purchase-orders` (200) y `POST /cost-expenses` (201). Los menús solo los aplica el
+   front (como en el legacy). Propuesta, sin implementar porque necesita decisiones:
+   - Decorador `@MenuAccess(<clave de menú>…)` en los controllers de datos de cuenta y un `MenuPermissionGuard`
+     global después del `RolesGuard`: solo para `USER` (`ADMIN` y `GENERAL_ADMIN` pasan); los menús del usuario se
+     leen en la misma lectura por request de `users` (`SESSION_STATE_SELECT` + `menuPermissions`), sin otra query.
+     Sin el menú: 403 `MENU_NOT_ALLOWED`.
+   - Mapeo: cada recurso a su menú para **escrituras** (`/purchase-orders` → Órdenes de compra, `/cost-expenses` →
+     Costos y gastos, `/withdrawal-orders` → Órdenes de retiro, `/contract-sale-cereals` → Contratos…). Las
+     **lecturas** se comparten entre pantallas (`/campaigns`, `/fields`, `/lots`, `/inputs`, `/deposits`,
+     `/social-entities`, `/stocks` las usan casi todas) y no tienen un menú único.
+   - Riesgos: los ids de `menu_modules` los elige el admin y vienen de CouchDB (no están en `seed.sql`): atar el
+     código a esos ids acopla código y datos; haría falta una clave estable (la `route` o una columna `code`
+     nueva, con migración). Hay flujos que escriben en recursos de otra pantalla (la labor programada crea órdenes de
+     retiro, la ejecución mueve stock, la orden de trabajo toma numeradores): un USER con el menú de labores pero no
+     el de órdenes de retiro quedaría trabado si el guard mira el endpoint y no el caso de uso.
+   - Preguntas: ¿se controla solo la escritura o también la lectura? ¿Clave por `route` o una columna `code`? ¿El
+     mapeo vive en el código (decoradores) o en una tabla editable desde el backoffice?
 
 ---
 
