@@ -59,6 +59,8 @@ export enum BusinessErrorCode {
   WITHDRAWAL_EXCEEDS_PENDING = 'WITHDRAWAL_EXCEEDS_PENDING',
   /** The order is already completed: nothing left to withdraw. */
   WITHDRAWAL_ORDER_COMPLETED = 'WITHDRAWAL_ORDER_COMPLETED',
+  /** The order is the reservation of a scheduled labor: it is managed from the labor (KAN-76). */
+  WITHDRAWAL_ORDER_OF_ACTIVITY = 'WITHDRAWAL_ORDER_OF_ACTIVITY',
 
   // ── Field exits (KAN-72) ──────────────────────────────────────────────────
   /** The campaign has zafras and the exit does not say which one. */

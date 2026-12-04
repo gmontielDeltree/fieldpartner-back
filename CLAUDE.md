@@ -262,7 +262,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     y estado (`COMPLETED` solo con **todas** las líneas retiradas, `PARTIAL` en el medio). Sin stock y sin
     negativo en el depósito, 409 `INSUFFICIENT_STOCK` y no se retira **nada** (antes el front retiraba las
     líneas que podía). `skipStock` solo actualiza la orden: la ejecución de la actividad ya movió el stock;
-  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan).
+  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan). Una orden
+    `COMPLETED` no se borra (409 `WITHDRAWAL_ORDER_COMPLETED`) ni la reserva de una labor programada (409
+    `WITHDRAWAL_ORDER_OF_ACTIVITY`: la maneja la labor, con `removeWithin`).
   La fila de stock de una línea es la de `StockRepository.findMatchingSupplyStock` (la regla de
   `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
   campaña de la orden y después el mayor disponible) o, si no hay, la de la línea con la campaña de la orden.
