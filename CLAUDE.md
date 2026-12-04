@@ -158,7 +158,11 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   categoría (`/cooperative-categories`, código único por cuenta) de la misma cuenta, y crea el administrador del
   licenciado: AdminCreateUser con contraseña temporal + usuario `USER` `PENDING` de la licencia con todos los
   menús (compensa en Cognito si falla la base). Mismo email = se conserva; otro email = el anterior queda
-  `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado. Las escrituras
+  `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado; el lugar `RELEASED`
+  conserva el vínculo con ese administrador, y volver a asignarlo al mismo email lo reactiva (Cognito habilitado,
+  `PENDING`) en vez de dar 409 `EMAIL_ALREADY_REGISTERED`. Desde `/users`: desactivar al administrador de un lugar
+  `ASSIGNED` da 409 `LICENCE_SEAT_ADMIN` (se libera desde el licenciador, que decide qué pasa con los datos del
+  licenciado) y reactivar al de un lugar liberado también (vuelve solo con su lugar). Las escrituras
   bloquean la licencia (`FOR UPDATE`); deshabilitar en Cognito al reemplazado/liberado va después del commit y es
   best-effort (la base ya lo bloquea). **Pendiente de negocio:** ese usuario hoy no entra a ningún front
   (`fieldpartner_front` solo acepta Cat A); falta decidir si el licenciado es una cuenta Cat A propia.
