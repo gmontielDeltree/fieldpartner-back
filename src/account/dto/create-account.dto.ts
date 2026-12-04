@@ -1,6 +1,6 @@
 import {
   IsString, IsNotEmpty, IsOptional, IsEnum, IsBoolean,
-  IsInt, Min, IsEmail, IsDateString, ValidateNested,
+  IsInt, Min, IsEmail, IsDateString, ValidateNested, IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AccountCategory, AccountStatus } from '@prisma/client';
@@ -52,6 +52,9 @@ export class CreateAdminUserDto {
   photoUrl?: string;
 }
 
+/** A new account starts PENDING or ACTIVE; the other statuses are reached by PATCH /accounts/:id. */
+export const INITIAL_ACCOUNT_STATUSES = [AccountStatus.PENDING, AccountStatus.ACTIVE] as const;
+
 export class CreateAccountDto {
   @IsEnum(AccountCategory)
   category: AccountCategory;
@@ -64,8 +67,8 @@ export class CreateAccountDto {
 
   // currency is derived from country — not accepted from client
 
-  @IsOptional() @IsEnum(AccountStatus)
-  status?: AccountStatus;
+  @IsOptional() @IsIn(INITIAL_ACCOUNT_STATUSES)
+  status?: (typeof INITIAL_ACCOUNT_STATUSES)[number];
 
   @IsOptional() @IsString()
   licenceNumber?: string;

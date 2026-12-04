@@ -1,4 +1,4 @@
-import { AccountCategory, UserRole } from '@prisma/client';
+import { AccountCategory, AccountStatus, UserRole } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AccountBusiness } from './account.business';
@@ -166,6 +166,16 @@ describe('AccountBusiness.executeCreate', () => {
     const dto = plainToInstance(CreateAccountDto, dtoCatB());
     expect(dto.user?.email).toBe('new@test.com');
     expect(await validate(dto)).toEqual([]);
+  });
+
+  it('the body: a new account starts PENDING or ACTIVE, never in another status', async () => {
+    for (const status of [AccountStatus.PENDING, AccountStatus.ACTIVE]) {
+      expect(await validate(plainToInstance(CreateAccountDto, { ...dtoCatB(), status }))).toEqual([]);
+    }
+    for (const status of [AccountStatus.CANCELLED, AccountStatus.SUSPENDED, AccountStatus.INACTIVE]) {
+      const errors = await validate(plainToInstance(CreateAccountDto, { ...dtoCatB(), status }));
+      expect(errors.map((e) => e.property)).toEqual(['status']);
+    }
   });
 
   it('forces the created user role to ADMIN (role is never taken from the request)', async () => {
