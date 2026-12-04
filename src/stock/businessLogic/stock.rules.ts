@@ -129,9 +129,14 @@ export const commitCrop = (balance: CropAmounts, deltaKg: Decimal): CropAmounts 
   committedKg: Prisma.Decimal.max(ZERO, balance.committedKg.plus(deltaKg)),
 });
 
-/** A deposit certificate delivers grain: delivered goes up, committed down (never below zero). */
-export const deliverCrop = (balance: CropAmounts, kg: Decimal): CropAmounts => ({
-  committedKg: Prisma.Decimal.max(ZERO, balance.committedKg.minus(kg)),
+/**
+ * A deposit certificate delivers grain: delivered goes up by every kg; committed goes down only by
+ * `releaseKg`, the part of the delivery that fulfils its contract (never below zero). Grain
+ * delivered above a contract's pending kg, or without a contract, does not release the commitment
+ * of other contracts.
+ */
+export const deliverCrop = (balance: CropAmounts, kg: Decimal, releaseKg: Decimal = kg): CropAmounts => ({
+  committedKg: Prisma.Decimal.max(ZERO, balance.committedKg.minus(releaseKg)),
   deliveredKg: balance.deliveredKg.plus(kg),
 });
 

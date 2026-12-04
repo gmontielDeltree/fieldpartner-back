@@ -182,12 +182,19 @@ describe('StockBusiness', () => {
 
   it('KAN-73: deliverCropWithin adds the kg to delivered and leaves the committed (never below zero), per balance', async () => {
     await business.deliverCropWithin(tx as any, 'acc-1', [
-      { campaignId: 'c1', cropId: 'soja', deltaKg: 60 },
-      { campaignId: 'c1', cropId: 'soja', deltaKg: 70 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 60, releaseKg: 60 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 70, releaseKg: 70 },
     ]);
     expect(repo.lockCropBalance).toHaveBeenCalledTimes(1);
     const [, amounts] = repo.updateCropBalance.mock.calls[0];
     expect([amounts.deliveredKg.toNumber(), amounts.committedKg.toNumber()]).toEqual([130, 0]);
+  });
+
+  it('e2e: delivered over the contract only releases its pending kg (the committed of others stays)', async () => {
+    // Committed 100 = this contract's 14 pending + 86 of other contracts; 20 delivered.
+    await business.deliverCropWithin(tx as any, 'acc-1', [{ campaignId: 'c1', cropId: 'soja', deltaKg: 20, releaseKg: 14 }]);
+    const [, amounts] = repo.updateCropBalance.mock.calls[0];
+    expect([amounts.deliveredKg.toNumber(), amounts.committedKg.toNumber()]).toEqual([20, 86]);
   });
 
 });

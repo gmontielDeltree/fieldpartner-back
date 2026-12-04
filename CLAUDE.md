@@ -318,7 +318,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   por número (decisión del usuario: hay que cargar las cartas antes; si falta alguna, 400 `INVALID_REFERENCE` con
   `details.documentNumbers`), una sola vez por certificado y una sola vez en total (`transportDocumentId` único). El alta
   es **una** transacción: certificado + renglones + cartas a `DELIVERED` (`deliverWithin`) + entregado en
-  `crop_balances` (`StockBusiness.deliverCropWithin`, que también baja lo comprometido sin pasar de 0) con los kg de
+  `crop_balances` (`StockBusiness.deliverCropWithin`; lo comprometido baja solo lo que el contrato de cada carta tenía
+  pendiente —kg − ya entregado, con los contratos `FOR UPDATE` después de las cartas—: lo entregado de más, o sin
+  contrato, no se come el comprometido de otros contratos) con los kg de
   cada renglón en la campaña + zafra + cultivo **de la salida de campo de su carta** (el formulario no carga el cultivo
   y la campaña del encabezado es opcional). Encabezado (depositario, depositante, tarifas, pesos, servicios) en columnas
   planas, importes en `Decimal`. La respuesta trae `deliveredKg` (suma de los renglones). Arranca de cero, sin importador.
