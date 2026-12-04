@@ -1,6 +1,7 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
+import { BusinessErrorCode, BusinessException } from '../common/exceptions/business.exception';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { CooperativeCategoryRepository } from './cooperative-category.repository';
 import { CreateCooperativeCategoryDto } from './dto/create-cooperative-category.dto';
@@ -49,10 +50,13 @@ export class CooperativeCategoryService {
     try {
       return await this.repository.remove(id);
     } catch (error) {
-      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use"
-      // (an assigned licence seat points at it).
+      // P2003 here means "still in use" (an assigned licence seat points at it): 409 RECORD_IN_USE.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException(`Cooperative category ${id} is used by other records`);
+        throw new BusinessException(
+          BusinessErrorCode.RECORD_IN_USE,
+          'No se puede borrar la categoría: la usan lugares asignados del licenciador',
+          HttpStatus.CONFLICT,
+        );
       }
       throw error;
     }

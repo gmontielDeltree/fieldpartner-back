@@ -110,6 +110,10 @@ export enum BusinessErrorCode {
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',
   DUPLICATE_ENTRY            = 'DUPLICATE_ENTRY',
+  /** Deleting a record that other records still use (FK RESTRICT): 409, nothing is deleted. */
+  RECORD_IN_USE              = 'RECORD_IN_USE',
+  /** Deleting a global catalog entry (country, crop, input type…) that data still uses: 409. */
+  CATALOG_IN_USE             = 'CATALOG_IN_USE',
   INVALID_REFERENCE          = 'INVALID_REFERENCE',
   VALIDATION_ERROR           = 'VALIDATION_ERROR',
   INTERNAL_ERROR             = 'INTERNAL_ERROR',
