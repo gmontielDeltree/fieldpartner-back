@@ -155,7 +155,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `PATCH /accounts/:id/licence` (GENERAL_ADMIN, backoffice): `endDate` posterior a hoy (400
   `LICENCE_END_DATE_INVALID`), `activeUsersAllowed` no menor a los `ACTIVE` (409 `LICENCE_SEATS_IN_USE`, con la
   licencia `FOR UPDATE` como en el login) y `status` `ACTIVE` ↔ `SUSPENDED` / `INACTIVE` (409
-  `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha.
+  `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha. `amountLicencesAllowed`
+  (lugares del licenciador) no baja del lugar asignado más alto (409 `LICENCE_SEATS_IN_USE`). Una cuenta
+  `CANCELLED` no admite cambios de licencia (409 `ACCOUNT_CANCELLED`); se bloquea la cuenta y después la licencia.
 
 ## 3. Prisma
 

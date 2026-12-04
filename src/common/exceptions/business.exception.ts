@@ -24,6 +24,8 @@ export enum BusinessErrorCode {
   ACCOUNT_CHANNEL_NOT_ALLOWED = 'ACCOUNT_CHANNEL_NOT_ALLOWED',
   /** The account status change is not in the allowed table (CANCELLED is terminal, nobody goes back to PENDING). */
   INVALID_ACCOUNT_STATE_TRANSITION = 'INVALID_ACCOUNT_STATE_TRANSITION',
+  /** The account is CANCELLED (terminal): its licence can no longer change. */
+  ACCOUNT_CANCELLED          = 'ACCOUNT_CANCELLED',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',

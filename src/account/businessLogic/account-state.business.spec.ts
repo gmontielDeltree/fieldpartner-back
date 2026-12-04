@@ -5,7 +5,7 @@ import { validate } from 'class-validator';
 import { BusinessException } from '../../common/exceptions/business.exception';
 import { UpdateAccountDto } from '../dto/update-account.dto';
 import { UpdateLicenceDto } from '../dto/update-licence.dto';
-import { ACCOUNT_TRANSITIONS } from './account-state.rules';
+import { ACCOUNT_TRANSITIONS, assertLicenceAmount } from './account-state.rules';
 import { AccountBusiness } from './account.business';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -97,9 +97,9 @@ describe('AccountBusiness — account status and licence', () => {
   });
 
   describe('licence (PATCH /accounts/:id/licence)', () => {
-    it('renews / extends: endDate after today, licence locked, answers the account detail', async () => {
+    it('renews / extends: endDate after today, account and licence locked, answers the account detail', async () => {
       const result = await business.updateLicence('acc-1', { endDate: iso(365) });
-      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
       expect(tx.licence.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'lic-1' }, data: { endDate: new Date(iso(365)) } }));
       expect(result.id).toBe('acc-1');
     });
@@ -169,6 +169,49 @@ describe('AccountBusiness — account status and licence', () => {
 
       tx.licence.findMany.mockResolvedValue([]);
       await expect(business.updateLicence('acc-1', { licenceId: 'lic-of-other-account' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('a CANCELLED account is a 409 ACCOUNT_CANCELLED and its licence is not touched', async () => {
+      tx.account.findUnique.mockImplementation(async ({ select }: any) =>
+        select.licences ? detailRow() : { status: AccountStatus.CANCELLED },
+      );
+      for (const dto of [{ endDate: iso(30) }, { status: LicenceStatus.ACTIVE as any }, { amountLicencesAllowed: 10 }]) {
+        expect(await errorOf(business.updateLicence('acc-1', dto))).toEqual(
+          expect.objectContaining({ status: 409, code: 'ACCOUNT_CANCELLED' }),
+        );
+      }
+      expect(tx.licence.findMany).not.toHaveBeenCalled();
+      expect(tx.licence.update).not.toHaveBeenCalled();
+    });
+
+    it.each([AccountStatus.PENDING, AccountStatus.INACTIVE, AccountStatus.SUSPENDED])(
+      'a %s account can still renew its licence',
+      async (status) => {
+        tx.account.findUnique.mockImplementation(async ({ select }: any) => (select.licences ? detailRow() : { status }));
+        await business.updateLicence('acc-1', { endDate: iso(30) });
+        expect(tx.licence.update).toHaveBeenCalled();
+      },
+    );
+
+    it('licenciador seats (amountLicencesAllowed) can change after the account is created', async () => {
+      await business.updateLicence('acc-1', { amountLicencesAllowed: 25 });
+      expect(tx.licence.update.mock.calls[0][0].data).toEqual({ amountLicencesAllowed: 25 });
+    });
+
+    it('licenciador seats: never below the highest assigned seat (409 LICENCE_SEATS_IN_USE)', () => {
+      expect(() => assertLicenceAmount(4, 4)).not.toThrow();
+      expect(() => assertLicenceAmount(0, 0)).not.toThrow();
+      const error = (() => {
+        try {
+          assertLicenceAmount(3, 5);
+        } catch (e) {
+          return e as BusinessException;
+        }
+      })();
+      expect(error?.getStatus()).toBe(409);
+      expect(error?.getResponse()).toEqual(
+        expect.objectContaining({ code: 'LICENCE_SEATS_IN_USE', details: { highestAssignedSeat: 5, requested: 3 } }),
+      );
     });
 
     it('the body never writes EXPIRED (computed by date) nor unknown fields', async () => {

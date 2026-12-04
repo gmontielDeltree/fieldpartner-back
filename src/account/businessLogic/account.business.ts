@@ -9,7 +9,14 @@ import { UpdateCountersDto } from '../dto/update-counters.dto';
 import { UpdateAccountDto } from '../dto/update-account.dto';
 import { UpdateLicenceDto } from '../dto/update-licence.dto';
 import { AccountDetailDto } from '../dto/account-detail.dto';
-import { assertAccountTransition, assertLicenceEndDate, assertLicenceTransition, assertSeats } from './account-state.rules';
+import {
+  assertAccountNotCancelled,
+  assertAccountTransition,
+  assertLicenceAmount,
+  assertLicenceEndDate,
+  assertLicenceTransition,
+  assertSeats,
+} from './account-state.rules';
 import { ACCOUNT_DETAIL_SELECT, toAccountDetail } from '../dto/account-detail.dto';
 
 @Injectable()
@@ -236,6 +243,13 @@ export class AccountBusiness {
    */
   async updateLicence(accountId: string, dto: UpdateLicenceDto): Promise<AccountDetailDto> {
     return this.prisma.$transaction(async (tx) => {
+      // Account first, then licence (the order PATCH /accounts/:id uses): a cancellation running at
+      // the same time cannot slip in between.
+      await tx.$queryRaw`SELECT id FROM accounts WHERE id = ${accountId} FOR UPDATE`;
+      const account = await tx.account.findUnique({ where: { id: accountId }, select: { status: true } });
+      if (!account) throw new NotFoundException(`Account ${accountId} not found`);
+      assertAccountNotCancelled(account.status);
+
       const licences = await tx.licence.findMany({
         where: { accountId, ...(dto.licenceId && { id: dto.licenceId }) },
         select: { id: true, status: true, startDate: true, createdAt: true },
@@ -250,19 +264,33 @@ export class AccountBusiness {
       if (dto.activeUsersAllowed !== undefined) {
         assertSeats(dto.activeUsersAllowed, await tx.user.count({ where: { licenceId: target.id, state: UserState.ACTIVE } }));
       }
+      // Licenciador seats (Cat B/C): never below an assigned seat (see assertLicenceAmount).
+      if (dto.amountLicencesAllowed !== undefined) {
+        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat());
+      }
       await tx.licence.update({
         where: { id: target.id },
         data: {
           ...(dto.status && { status: dto.status }),
           ...(dto.endDate && { endDate: new Date(dto.endDate) }),
           ...(dto.activeUsersAllowed !== undefined && { activeUsersAllowed: dto.activeUsersAllowed }),
+          ...(dto.amountLicencesAllowed !== undefined && { amountLicencesAllowed: dto.amountLicencesAllowed }),
         },
         select: { id: true },
       });
-      const account = await tx.account.findUnique({ where: { id: accountId }, select: ACCOUNT_DETAIL_SELECT });
-      if (!account) throw new NotFoundException(`Account ${accountId} not found`);
-      return toAccountDetail(account);
+      const detail = await tx.account.findUnique({ where: { id: accountId }, select: ACCOUNT_DETAIL_SELECT });
+      if (!detail) throw new NotFoundException(`Account ${accountId} not found`);
+      return toAccountDetail(detail);
     });
+  }
+
+  /**
+   * Highest seat number of the licence assigned in the licenciador. The seats live in
+   * feat/licenciador-back (`licence_seats`): without them no seat is assigned. When both branches
+   * meet, this reads `licence_seats` (ASSIGNED) of the licence inside the transaction.
+   */
+  private async highestAssignedSeat(): Promise<number> {
+    return 0;
   }
 
   async getLimits(accountId: string) {

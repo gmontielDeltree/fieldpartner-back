@@ -399,15 +399,23 @@ Endpoints nuevos o cambiados en esta rama. Los errores tienen la forma de siempr
     "licenceId": "uuid de una licencia de la cuenta (si no viene: la ACTIVE, si no la más nueva)",
     "endDate": "2027-12-31",
     "activeUsersAllowed": 5,
+    "amountLicencesAllowed": 20,
     "status": "ACTIVE | SUSPENDED | INACTIVE"
   }
   ```
 
+  `amountLicencesAllowed` son los lugares del licenciador (cuentas Cat B/C, lugares 1..N); antes solo se
+  cargaba en el alta.
+
 - 200: el detalle de la cuenta (mismo `AccountDetailDto` que `GET /accounts/:id`, con `licences[]` actualizadas).
 - Errores:
   - 400 `LICENCE_END_DATE_INVALID`: `endDate` no posterior a hoy o anterior a `startDate`. `details { endDate, startDate }`.
-  - 400 de validación: `status: "EXPIRED"` u otro valor, `activeUsersAllowed < 1`, campos desconocidos.
-  - 409 `LICENCE_SEATS_IN_USE`: menos lugares que usuarios `ACTIVE`. `details { inUse, requested }`.
+  - 400 de validación: `status: "EXPIRED"` u otro valor, `activeUsersAllowed < 1`, `amountLicencesAllowed < 0`,
+    campos desconocidos.
+  - 409 `LICENCE_SEATS_IN_USE`: menos lugares que usuarios `ACTIVE`. `details { inUse, requested }`. También
+    `amountLicencesAllowed` por debajo del lugar asignado más alto del licenciador:
+    `details { highestAssignedSeat, requested }`.
+  - 409 `ACCOUNT_CANCELLED`: la cuenta está `CANCELLED` (terminal); su licencia ya no se toca.
   - 409 `INVALID_LICENCE_STATE_TRANSITION`: por ejemplo `SUSPENDED` → `INACTIVE`. `details { from, to, allowed }`.
   - 404: la cuenta no existe, o `licenceId` no es de esa cuenta.
 - Renovar una licencia vencida = mandar un `endDate` nuevo: vuelve a dejar entrar al front.
