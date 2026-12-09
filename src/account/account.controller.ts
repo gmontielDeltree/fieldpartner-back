@@ -47,7 +47,12 @@ export class AccountController {
     return this.accountService.findAll({ category, status });
   }
 
+  /**
+   * Any role may read its own account (KAN-60: every user of a B/C cooperative uses the licensor
+   * app, whose dashboard reads it). Other accounts stay GENERAL_ADMIN-only (assertOwnership).
+   */
   @Get(':id')
+  @Roles(UserRole.GENERAL_ADMIN, UserRole.ADMIN, UserRole.USER)
   findOne(@Param('id') id: string, @Req() req: Request & { caller: Caller }) {
     this.assertOwnership(id, req.caller);
     return this.accountService.findOne(id);

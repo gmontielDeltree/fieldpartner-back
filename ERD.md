@@ -41,6 +41,13 @@ CANCELLED CANCELLED
     
 
 
+        LicenceAssignmentStatus {
+            ASSIGNED ASSIGNED
+RELEASED RELEASED
+        }
+    
+
+
         LicenceStatus {
             ACTIVE ACTIVE
 INACTIVE INACTIVE
@@ -500,6 +507,29 @@ AUDIO AUDIO
     String id "🗝️"
     String code 
     String description 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "licence_assignments" {
+    String id "🗝️"
+    Int seatNumber 
+    String code 
+    Int hectaresAllowed 
+    String contact 
+    String email 
+    String fantasyName "❓"
+    String socialReason "❓"
+    String tributaryCode "❓"
+    String phone "❓"
+    String address "❓"
+    String locality "❓"
+    String province "❓"
+    String zipCode "❓"
+    String observation "❓"
+    LicenceAssignmentStatus status 
+    DateTime releasedAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }
@@ -1425,6 +1455,11 @@ AUDIO AUDIO
     "corporate_contract_companies" }o--|| "companies" : "company"
     "cooperative_zones" }o--|| "accounts" : "account"
     "cooperative_categories" }o--|| "accounts" : "account"
+    "licence_assignments" }o--|| "accounts" : "licensorAccount"
+    "licence_assignments" |o--|| "accounts" : "licenseeAccount"
+    "licence_assignments" }o--|| "cooperative_zones" : "zone"
+    "licence_assignments" }o--|| "cooperative_categories" : "category"
+    "licence_assignments" |o--|| "LicenceAssignmentStatus" : "enum:status"
     "inputs" }o--|o "accounts" : "account"
     "inputs" }o--|o "countries" : "country"
     "inputs" |o--|o "inputs" : "replacement"

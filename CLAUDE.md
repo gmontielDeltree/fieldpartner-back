@@ -370,6 +370,24 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   ADMIN y GENERAL_ADMIN (con `?accountId=`). Código alfanumérico de hasta 6, guardado en mayúsculas (`CHECK` en la
   migración), único por cuenta (409 `DUPLICATE_ENTRY` con el código) y **editable**: las asignaciones de licencias
   apuntan por id. Borrar uno en uso da 409 `RECORD_IN_USE`. Arranca de cero, sin importador.
+- **Asignación de licencias (KAN-60, spec M103):** módulo `src/licence-assignment/`, `/licence-assignments` (`GET`, `GET
+  /:seatNumber`, `POST /:seatNumber`, `PATCH /:seatNumber`, `POST /:seatNumber/release`), canales `licence_front` y
+  `backoffice`; leen todos los roles de la cooperativa, escriben ADMIN y GENERAL_ADMIN (`?accountId=`). La cooperativa (B/C)
+  tiene `amountLicencesAllowed` lugares en su licencia activa. **Asignar un lugar crea la cuenta Cat A propia del productor**
+  (decisión del usuario: los usuarios B/C no entran al front y el back aísla por cuenta) con su licencia (tipo y fechas de
+  la cooperativa, `activeUsersAllowed` = `LicenceType.allowedUsersCount`, `amountLicencesAllowed` = hectáreas) y su
+  primer ADMIN (Cognito con contraseña temporal, todos los menús; si falla la base se borra de Cognito). Después el
+  productor maneja sus usuarios desde el front. La tabla `licence_assignments` (= LicenciaUso) guarda los datos del
+  licenciado que carga la cooperativa (contacto y email obligatorios; **no** van a `Company`), zona y categoría (KAN-74,
+  de la misma cuenta) y `hectaresAllowed`, que se espeja en `Account.maxHectares` del productor. Código del lugar
+  `{tipo}{NNNN}{SSSS}` (`licence-assignment.rules.ts`). Cada escritura bloquea primero la fila de la cooperativa (`FOR
+  UPDATE`) y valida ahí V3 (Σ `hectaresAllowed` ≤ `maxHectares` de la cooperativa, 409 `HECTARE_LIMIT_EXCEEDED` con
+  `details`) y que el lugar esté libre (409 `SEAT_ALREADY_ASSIGNED`; además, índice único parcial
+  `licence_assignments_seat_assigned_key` sobre los `ASSIGNED`). Orden de bloqueo: cooperativa → productor. Editar no
+  deja bajar las hectáreas por debajo de lo que el productor tiene en campos activos. Liberar deja la asignación
+  `RELEASED` (historia) y la cuenta del productor `INACTIVE` con sus datos; reasignar crea otro productor. Los contadores
+  (en uso, hectáreas asignadas, campos y hectáreas del productor) se calculan al leer, no se guardan. `GET
+  /accounts/:id` acepta USER (cuenta propia). Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
