@@ -41,6 +41,7 @@ import { CampaignExpenseModule } from './campaign-expense/campaign-expense.modul
 import { ActivityModule } from './activity/activity.module';
 import { FieldNoteModule } from './field-note/field-note.module';
 import { SoilAnalysisModule } from './soil-analysis/soil-analysis.module';
+import { CooperativeCatalogModule } from './cooperative-catalog/cooperative-catalog.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -94,6 +95,7 @@ import { UsersModule } from './users/users.module';
     ActivityModule,
     FieldNoteModule,
     SoilAnalysisModule,
+    CooperativeCatalogModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,

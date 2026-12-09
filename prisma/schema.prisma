@@ -471,6 +471,10 @@ model Account {
   fieldNotes          FieldNote[]
   soilAnalyses        SoilAnalysis[]
 
+  // Cat B/C (licenciador): catálogos de la cooperativa (KAN-74).
+  cooperativeZones      CooperativeZone[]
+  cooperativeCategories CooperativeCategory[]
+
   @@map("accounts")
 }
 
@@ -606,6 +610,41 @@ model CorporateContractCompany {
   @@unique([contractId, companyId])
   @@index([companyId])
   @@map("corporate_contract_companies")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Licensing — Cat B/C cooperatives (KAN-74, KAN-60)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// A zone of a cooperative (Cat B/C account) to classify the producers it licenses (KAN-74).
+/// Not the account's operational `Zone`. `code` is uppercase alphanumeric, up to 6
+/// characters, unique per account and editable (assignments reference the row by id).
+model CooperativeZone {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([accountId, code])
+  @@map("cooperative_zones")
+}
+
+/// A category of a cooperative (Cat B/C account) for its producers (KAN-74). Same rules as
+/// `CooperativeZone`.
+model CooperativeCategory {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([accountId, code])
+  @@map("cooperative_categories")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -361,6 +361,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   Lote y campaña de la cuenta (`src/common/lot-record/`), campaña cerrada → 409 `CAMPAIGN_CLOSED` (también para editar o
   borrar uno de ella). Un lote con ciclos, recorridas o análisis se archiva, no se borra (`LotRepository.countReferences`).
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
+- **Catálogos de cooperativa (KAN-74, fase 1 de KAN-60):** módulo `src/cooperative-catalog/` con
+  `/cooperative-zones` y `/cooperative-categories` (antes `/zones` y `/cooperative-categories` de
+  fieldpartner-auth; ojo: `/zones` del back son las zonas **operativas** de la cuenta, otra cosa). Tablas
+  `cooperative_zones` y `cooperative_categories` (código + descripción). Un solo service, repository y business
+  parametrizados por tipo; los dos controllers heredan las rutas de una base común. Solo cuentas B/C (Cat A → 403
+  `ACCOUNT_NOT_COOPERATIVE`), canales `licence_front` y `backoffice`. Leen todos los roles de la cuenta; escriben
+  ADMIN y GENERAL_ADMIN (con `?accountId=`). Código alfanumérico de hasta 6, guardado en mayúsculas (`CHECK` en la
+  migración), único por cuenta (409 `DUPLICATE_ENTRY` con el código) y **editable**: las asignaciones de licencias
+  apuntan por id. Borrar uno en uso da 409 `RECORD_IN_USE`. Arranca de cero, sin importador.
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados

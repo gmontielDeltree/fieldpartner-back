@@ -487,6 +487,24 @@ AUDIO AUDIO
     }
   
 
+  "cooperative_zones" {
+    String id "🗝️"
+    String code 
+    String description 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "cooperative_categories" {
+    String id "🗝️"
+    String code 
+    String description 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
   "inputs" {
     String id "🗝️"
     String barCode "❓"
@@ -1405,6 +1423,8 @@ AUDIO AUDIO
     "corporate_contracts" }o--|o "campaigns" : "campaign"
     "corporate_contract_companies" }o--|| "corporate_contracts" : "contract"
     "corporate_contract_companies" }o--|| "companies" : "company"
+    "cooperative_zones" }o--|| "accounts" : "account"
+    "cooperative_categories" }o--|| "accounts" : "account"
     "inputs" }o--|o "accounts" : "account"
     "inputs" }o--|o "countries" : "country"
     "inputs" |o--|o "inputs" : "replacement"

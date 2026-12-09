@@ -22,6 +22,8 @@ export enum BusinessErrorCode {
   ACCOUNT_SUSPENDED          = 'ACCOUNT_SUSPENDED',
   ACCOUNT_NOT_FOUND          = 'ACCOUNT_NOT_FOUND',
   ACCOUNT_CHANNEL_NOT_ALLOWED = 'ACCOUNT_CHANNEL_NOT_ALLOWED',
+  /** KAN-74/60: the operation is only for a cooperative (Cat B/C account, the licensor). */
+  ACCOUNT_NOT_COOPERATIVE    = 'ACCOUNT_NOT_COOPERATIVE',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',
@@ -106,6 +108,8 @@ export enum BusinessErrorCode {
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',
   DUPLICATE_ENTRY            = 'DUPLICATE_ENTRY',
+  /** A catalog row still referenced by other records cannot be deleted (409). */
+  RECORD_IN_USE              = 'RECORD_IN_USE',
   INVALID_REFERENCE          = 'INVALID_REFERENCE',
   VALIDATION_ERROR           = 'VALIDATION_ERROR',
   INTERNAL_ERROR             = 'INTERNAL_ERROR',

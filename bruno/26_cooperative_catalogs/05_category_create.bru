@@ -1,0 +1,26 @@
+meta {
+  name: Create Cooperative Category
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/cooperative-categories
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "SOC",
+    "description": "Socio activo"
+  }
+}
