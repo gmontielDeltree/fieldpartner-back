@@ -24,25 +24,5 @@ export function assertSeatInRange(seatNumber: number, seats: number): void {
   }
 }
 
-/**
- * V3 / V5: `used + requested` may not exceed `max`. A max of 0 means "no limit" (Cat A accounts
- * created before M103 have 0). `message` explains which limit it is.
- */
-export function assertWithinHectares(
-  max: number,
-  used: number,
-  requested: number,
-  message: string,
-): void {
-  if (max > 0 && used + requested > max) {
-    throw new BusinessException(BusinessErrorCode.HECTARE_LIMIT_EXCEEDED, message, HttpStatus.CONFLICT, {
-      maxHectares: max,
-      usedHectares: used,
-      requestedHectares: requested,
-      availableHectares: Math.max(0, max - used),
-    });
-  }
-}
-
-/** Hectares with at most two decimals, for messages and responses. */
-export const roundHectares = (hectares: number) => Math.round(hectares * 100) / 100;
+// V3 / V5 live in common: the field module uses them too.
+export { assertWithinHectares, roundHectares } from '../common/hectare-limit';

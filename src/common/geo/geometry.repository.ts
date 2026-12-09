@@ -88,6 +88,13 @@ export class GeometryRepository {
     return row;
   }
 
+  /** Geodesic hectares of a geometry, the same formula as the generated `hectares` column. */
+  async hectaresOf(hex: GeometryHex, db: Db = this.prisma): Promise<number> {
+    const [row] = await db.$queryRaw<{ hectares: number }[]>`
+      SELECT ST_Area(${fromHex(hex)}::geography) / 10000 AS hectares`;
+    return Number(row?.hectares ?? 0);
+  }
+
   async fitInField(lot: GeometryHex, field: GeometryHex, db: Db = this.prisma): Promise<FieldFit> {
     const [row] = await db.$queryRaw<FieldFit[]>`
       WITH l AS (SELECT ${fromHex(lot)} AS g), f AS (SELECT ${fromHex(field)} AS g)

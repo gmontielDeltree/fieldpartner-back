@@ -388,6 +388,13 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `RELEASED` (historia) y la cuenta del productor `INACTIVE` con sus datos; reasignar crea otro productor. Los contadores
   (en uso, hectáreas asignadas, campos y hectáreas del productor) se calculan al leer, no se guardan. `GET
   /accounts/:id` acepta USER (cuenta propia). Arranca de cero, sin importador.
+- **Límite de hectáreas de los campos (V5, KAN-60):** Σ hectáreas geodésicas de los campos **activos** (no archivados) de
+  una cuenta ≤ `Account.maxHectares` (para un productor, las que le asignó la cooperativa). No se suman lotes: están
+  versionados por layout y quedan dentro de su campo. Se valida al crear un campo y al cambiar su contorno, en la
+  transacción y con la fila de la cuenta bloqueada (`FieldRepository.lockAccountMaxHectares`, `FOR UPDATE`); orden de
+  bloqueo: cuenta → campo (→ lotes). 409 `HECTARE_LIMIT_EXCEEDED` con `details` (`maxHectares`, `usedHectares`,
+  `requestedHectares`, `availableHectares`). `maxHectares = 0` es **sin límite** (las cuentas A existentes). La regla
+  está en `src/common/hectare-limit.ts` (la usa también la asignación de licencias para V3).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
