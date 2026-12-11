@@ -18,6 +18,9 @@ export const LOGIN_USER_SELECT = {
   licenceId:       true,
   // Menus the user may open (KAN-57): the front builds the sidebar from them.
   menuPermissions: { select: { menuModuleId: true }, orderBy: { menuModuleId: 'asc' } },
+  // Set when the user is (or was) the administrator of a seat of `/licence-seats`: a licensee's
+  // user inside the cooperative's account, which must not enter the licenciador.
+  licenceSeat:     { select: { id: true } },
   licence: {
     select: {
       status:             true,
@@ -42,12 +45,19 @@ export const LOGIN_USER_SELECT = {
 
 export type LoginUser = Prisma.UserGetPayload<{ select: typeof LOGIN_USER_SELECT }>;
 
-/** Per-request session check: one indexed lookup by cognitoId. */
+/** Per-request session check: one indexed lookup by cognitoId (user, licence and account). */
 export const SESSION_STATE_SELECT = {
   activeSessionId: true,
   role:            true,
   state:           true,
-  licence:         { select: { account: { select: { status: true } } } },
+  licence: {
+    select: {
+      status:    true,
+      startDate: true,
+      endDate:   true,
+      account:   { select: { status: true, category: true } },
+    },
+  },
 } satisfies Prisma.UserSelect;
 
 export type SessionState = Prisma.UserGetPayload<{ select: typeof SESSION_STATE_SELECT }>;

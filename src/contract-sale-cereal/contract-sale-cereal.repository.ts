@@ -15,6 +15,7 @@ export interface LockedContract {
   kg: Prisma.Decimal;
   quintalQuote: Prisma.Decimal | null;
   usdQuote: Prisma.Decimal | null;
+  isActive: boolean;
 }
 
 @Injectable()
@@ -46,7 +47,7 @@ export class ContractSaleCerealRepository {
   /** The contract under `FOR UPDATE`: two edits of the same contract go one after the other. */
   async lock(id: string, accountId: string | undefined, db: Db): Promise<(LockedContract & { accountId: string }) | null> {
     const rows = await db.$queryRaw<(LockedContract & { accountId: string })[]>`
-      SELECT id, "accountId", "campaignId", zafra, "cropId", kg, "quintalQuote", "usdQuote"
+      SELECT id, "accountId", "campaignId", zafra, "cropId", kg, "quintalQuote", "usdQuote", "isActive"
       FROM contract_sale_cereals
       WHERE id = ${id} ${accountId ? Prisma.sql`AND "accountId" = ${accountId}` : Prisma.empty}
       FOR UPDATE`;
@@ -66,9 +67,9 @@ export class ContractSaleCerealRepository {
   }
 
   /** Kg delivered per contract: certificate rows of its transport documents (contracts without any are left out). */
-  async deliveredKgOf(contractIds: string[]): Promise<Map<string, number>> {
+  async deliveredKgOf(contractIds: string[], db: Db = this.prisma): Promise<Map<string, number>> {
     if (!contractIds.length) return new Map();
-    const rows = await this.prisma.$queryRaw<{ contractId: string; kg: Prisma.Decimal }[]>`
+    const rows = await db.$queryRaw<{ contractId: string; kg: Prisma.Decimal }[]>`
       SELECT td."contractId" AS "contractId", SUM(r."netKg") AS kg
       FROM certificate_deposit_transports r
       JOIN transport_documents td ON td.id = r."transportDocumentId"

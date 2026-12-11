@@ -30,6 +30,7 @@ describe('LotLayoutBusiness', () => {
       lockForUpdate: jest.fn(),
       copyLots: jest.fn().mockResolvedValue([{ id: 'lot-1-copy', sourceLotId: 'lot-1' }]),
       moveOpenCampaigns: jest.fn(),
+      moveOpenCampaignRecords: jest.fn(),
       countLotReferences: jest.fn().mockResolvedValue(0),
       deleteWithLots: jest.fn(),
     };
@@ -46,6 +47,11 @@ describe('LotLayoutBusiness', () => {
       });
       expect(repo.lockForUpdate).toHaveBeenCalledWith('ly1', tx);
       expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('an open layout moves no records', async () => {
+      await business.writableLayout('ly1', 'c-open', tx);
+      expect(repo.moveOpenCampaignRecords).not.toHaveBeenCalled();
     });
 
     it('refuses to edit a locked layout without an open campaign', async () => {
@@ -82,6 +88,11 @@ describe('LotLayoutBusiness', () => {
       expect(repo.create).toHaveBeenCalledWith('acc-1', { name: 'Base (25/26)', sourceLayoutId: 'ly1' }, tx);
       expect(repo.copyLots).toHaveBeenCalledWith('ly1', 'ly2', tx);
       expect(repo.moveOpenCampaigns).toHaveBeenCalledWith('ly1', 'ly2', tx);
+      // The plan of the open campaigns follows them to the copied lots, after they moved.
+      expect(repo.moveOpenCampaignRecords).toHaveBeenCalledWith('ly2', tx);
+      expect(repo.moveOpenCampaignRecords.mock.invocationCallOrder[0]).toBeGreaterThan(
+        repo.moveOpenCampaigns.mock.invocationCallOrder[0],
+      );
       expect(result.layoutId).toBe('ly2');
       expect(result.forkedFromLayoutId).toBe('ly1');
       expect(result.lotIdMap?.get('lot-1')).toBe('lot-1-copy');

@@ -5,10 +5,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { LicenceStatus, UserRole, UserState } from '@prisma/client';
+import { LicenceSeatStatus, LicenceStatus, UserRole, UserState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { CognitoService } from '../../cognito/cognito.service';
 import { Caller } from '../../auth/roles.guard';
+import { normalizeEmail } from '../../common/dto/normalize-email';
 import {
   UserDetailDto,
   UserWithPermissionsDto,
@@ -36,8 +37,8 @@ export class UsersBusiness {
    */
   async executeCreate(dto: CreateUserDto, caller: Caller): Promise<UserDetailDto> {
     const { targetAccountId, role } = this.resolveCreateScope(dto, caller);
-    // Same as the login (KAN-66): emails are stored and sent to Cognito in lower case.
-    const email = dto.email.toLowerCase();
+    // Same as the login (KAN-66): emails are stored and sent to Cognito trimmed and in lower case.
+    const email = normalizeEmail(dto.email);
     const menuIds = await this.validMenuIds(dto.menuIds ?? []);
 
     const account = await this.usersRepository.findAccountForNewUser(targetAccountId);
@@ -163,7 +164,28 @@ export class UsersBusiness {
     if (caller.role !== UserRole.GENERAL_ADMIN && target.role === UserRole.GENERAL_ADMIN) {
       throw new ForbiddenException('No podés desactivar a un administrador general');
     }
+    // The administrator of an assigned licenciador seat: deactivating it here would leave the seat
+    // ASSIGNED with nobody able to use it. Releasing the seat (which deactivates it) is done from the
+    // licenciador, where whoever manages the seats decides what happens to the licensee's data.
+    if (target.licenceSeat?.status === LicenceSeatStatus.ASSIGNED) {
+      throw new BusinessException(
+        BusinessErrorCode.LICENCE_SEAT_ADMIN,
+        `Es el administrador del lugar ${target.licenceSeat.seatNumber} del licenciador: para darlo de baja, liberá el lugar desde el licenciador`,
+        HttpStatus.CONFLICT,
+        { seatNumber: target.licenceSeat.seatNumber },
+      );
+    }
 
+    // SUSPENDED and CANCELLED are reserved states that nobody writes today; deactivating them would
+    // leave them INACTIVE and then reactivable (decided 03-12-2026: 409, like the reactivation).
+    if (target.state === UserState.SUSPENDED || target.state === UserState.CANCELLED) {
+      throw new BusinessException(
+        BusinessErrorCode.INVALID_USER_STATE,
+        'Solo se puede desactivar un usuario activo o pendiente',
+        HttpStatus.CONFLICT,
+        { state: target.state },
+      );
+    }
     const wasInactive = target.state === UserState.INACTIVE;
     // Cognito first: it is what stops new logins and renewals. Idempotent.
     await this.cognito.adminDisableUser(target.email);
@@ -197,6 +219,17 @@ export class UsersBusiness {
         'Solo se puede reactivar un usuario inactivo',
         HttpStatus.CONFLICT,
         { state: target.state },
+      );
+    }
+
+    // A released seat's former administrator only comes back with its seat (assigning it again to
+    // the same email from the licenciador); on its own it would be a PENDING user without a seat.
+    if (target.licenceSeat?.status === LicenceSeatStatus.RELEASED) {
+      throw new BusinessException(
+        BusinessErrorCode.LICENCE_SEAT_ADMIN,
+        `Era el administrador del lugar ${target.licenceSeat.seatNumber} del licenciador, que se liberó: para reactivarlo, volvé a asignarle el lugar desde el licenciador`,
+        HttpStatus.CONFLICT,
+        { seatNumber: target.licenceSeat.seatNumber },
       );
     }
 

@@ -12,9 +12,10 @@ import {
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { MAX_MENU_PERMISSIONS } from './menu-permissions.dto';
+import { NormalizeEmail } from '../../common/dto/normalize-email';
 
 export class CreateUserDto {
-  @IsEmail() @IsNotEmpty()
+  @NormalizeEmail() @IsEmail() @IsNotEmpty()
   email: string;
 
   @IsString() @IsNotEmpty()

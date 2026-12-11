@@ -1,0 +1,20 @@
+meta {
+  name: List Licence Seats
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/licence-assignments
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+docs {
+  Lugares de la licencia de la cooperativa (B/C) con su productor y el resumen de hectáreas (KAN-60).
+  `accountId` solo lo usa un GENERAL_ADMIN.
+}

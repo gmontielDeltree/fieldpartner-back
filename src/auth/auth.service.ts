@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CognitoService, AuthTokens, isAuthChallenge } from '../cognito/cognito.service';
 import { parseChannel } from '../cognito/cognito-clients';
+import { normalizeEmail } from '../common/dto/normalize-email';
 import { AuthBusiness } from './businessLogic/auth.business';
 import { AuthRepository } from './auth.repository';
 import { LoginRequestDto } from './dto/login.request.dto';
@@ -31,10 +32,13 @@ export class AuthService {
    */
   async login(dto: LoginRequestDto, channelHeader: string): Promise<LoginResponseDto | ChallengeResponseDto> {
     const channel = parseChannel(channelHeader);
-    const email = dto.email.toLowerCase();
+    const email = normalizeEmail(dto.email);
     const result = await this.cognito.initiateAuth(email, dto.password, channel);
 
     if (isAuthChallenge(result)) {
+      // Cognito accepted the temporary password: check now that the user may log in, before it
+      // picks a new password that would be saved even if the login is then rejected.
+      await this.authBusiness.assertCanCompleteLogin(email, channel);
       return { challengeName: result.challengeName, session: result.session, email };
     }
     return this.authBusiness.completeLogin(email, result, channel);
@@ -42,7 +46,7 @@ export class AuthService {
 
   async completeNewPassword(dto: NewPasswordRequestDto, channelHeader: string): Promise<LoginResponseDto> {
     const channel = parseChannel(channelHeader);
-    const email = dto.email.toLowerCase();
+    const email = normalizeEmail(dto.email);
     const tokens = await this.cognito.respondToNewPasswordChallenge(dto.session, email, dto.newPassword, channel);
     return this.authBusiness.completeLogin(email, tokens, channel);
   }
@@ -68,12 +72,12 @@ export class AuthService {
   }
 
   async forgotPassword(email: string, channelHeader?: string) {
-    return this.cognito.forgotPassword(email.toLowerCase(), parseChannel(channelHeader, false));
+    return this.cognito.forgotPassword(normalizeEmail(email), parseChannel(channelHeader, false));
   }
 
   async confirmForgotPassword(dto: ConfirmForgotPasswordRequestDto, channelHeader?: string): Promise<void> {
     await this.cognito.confirmForgotPassword(
-      dto.email.toLowerCase(),
+      normalizeEmail(dto.email),
       dto.code,
       dto.newPassword,
       parseChannel(channelHeader, false),
@@ -85,14 +89,14 @@ export class AuthService {
    * activated (and takes a licence seat) on the first login, like any other user.
    */
   async confirmSignUp(dto: ConfirmSignUpRequestDto, channelHeader?: string): Promise<void> {
-    await this.cognito.confirmSignUp(dto.email.toLowerCase(), dto.code, parseChannel(channelHeader, false));
+    await this.cognito.confirmSignUp(normalizeEmail(dto.email), dto.code, parseChannel(channelHeader, false));
   }
 
   async resendVerificationCode(email: string, channelHeader?: string) {
-    return this.cognito.resendConfirmationCode(email.toLowerCase(), parseChannel(channelHeader, false));
+    return this.cognito.resendConfirmationCode(normalizeEmail(email), parseChannel(channelHeader, false));
   }
 
   async checkEmailExists(email: string): Promise<boolean> {
-    return this.authRepository.existsByEmail(email.toLowerCase());
+    return this.authRepository.existsByEmail(normalizeEmail(email));
   }
 }

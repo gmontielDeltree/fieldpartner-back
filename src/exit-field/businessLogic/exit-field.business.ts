@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { InOutDirection, Prisma, StockItemType } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -41,12 +42,12 @@ export class ExitFieldBusiness {
     private readonly stocks: StockRepository,
   ) {}
 
-  async create(accountId: string, userId: string | null, dto: CreateExitFieldDto): Promise<ExitFieldRow> {
+  async create(accountId: string, userId: string | null, dto: CreateExitFieldDto, idem?: IdempotencyRequest): Promise<ExitFieldRow> {
     const weights = exitWeights(dto);
     const fieldId = ref(dto.fieldId);
     const lotId = ref(dto.lotId);
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       const campaign = await this.exits.campaignOf(accountId, dto.campaignId, tx);
       if (!campaign) throw invalidReference('La campaña indicada');
       const zafra = exitZafra(campaign.zafras, dto.zafra);
@@ -112,7 +113,7 @@ export class ExitFieldBusiness {
         },
       );
       return created;
-    });
+    }));
   }
 
   // ── internals ─────────────────────────────────────────────────────────────

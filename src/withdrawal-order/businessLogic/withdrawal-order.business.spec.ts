@@ -1,4 +1,5 @@
 import { InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalState } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { WithdrawalOrderBusiness, WITHDRAWAL_SOURCE } from './withdrawal-order.business';
 
 const D = (n: number) => new Prisma.Decimal(n);
@@ -40,6 +41,19 @@ const orderRow = (items: { id: string; original: number; withdrawn?: number; inp
   ...over,
 });
 
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
+
 describe('WithdrawalOrderBusiness', () => {
   let orders: Record<string, jest.Mock>;
   let numerators: { takeNext: jest.Mock };
@@ -62,6 +76,7 @@ describe('WithdrawalOrderBusiness', () => {
       insertWithdrawals: jest.fn(),
       setState: jest.fn(),
       delete: jest.fn(async () => current),
+      isActivityReservation: jest.fn().mockResolvedValue(false),
     };
     numerators = { takeNext: jest.fn().mockResolvedValue(7) };
     stock = { reserveWithin: jest.fn(), moveWithin: jest.fn() };
@@ -176,10 +191,43 @@ describe('WithdrawalOrderBusiness', () => {
       expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
     });
 
-    it('skipStock only updates the order (the activity already moved the stock)', async () => {
+    it('skipStock: no movement, but the reservation of what is withdrawn is released (it was left reserved forever)', async () => {
       await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i2', amount: 5 }], { skipStock: true }));
       expect(stock.moveWithin).not.toHaveBeenCalled();
+      expect(stock.reserveWithin).toHaveBeenCalledWith(tx, 'acc-1', [{ key: stockKey({ location: 'A' }), delta: -5 }]);
       expect(orders.setWithdrawn).toHaveBeenCalledWith('i2', D(5), tx);
+    });
+
+    it('skipStock without a balance row: nothing to release', async () => {
+      stocks.findMatchingSupplyStock.mockResolvedValue(null);
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 2 }], { skipStock: true }));
+      expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.setState).toHaveBeenCalledWith('wo-1', WithdrawalState.PARTIAL, tx);
+    });
+
+    it('PENDING → PARTIAL → COMPLETED by successive withdrawals; a repeat after COMPLETED is 409 and moves nothing', async () => {
+      current = orderRow([{ id: 'i1', original: 10 }]);
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 4 }]));
+      expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.PARTIAL, tx);
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }], { state: WithdrawalState.PARTIAL });
+      await business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }]));
+      expect(orders.setState).toHaveBeenLastCalledWith('wo-1', WithdrawalState.COMPLETED, tx);
+      expect(stock.moveWithin).toHaveBeenCalledTimes(2);
+
+      // The same request again (double click, retry): the order is COMPLETED now.
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 10 }], { state: WithdrawalState.COMPLETED });
+      expect(await codeOf(business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }])))).toBe(
+        'WITHDRAWAL_ORDER_COMPLETED',
+      );
+      expect(stock.moveWithin).toHaveBeenCalledTimes(2);
+    });
+
+    it('a PARTIAL order: the same withdrawal repeated cannot pass what is pending (409, no second outflow)', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 6 }], { state: WithdrawalState.PARTIAL });
+      expect(await codeOf(business.confirm('wo-1', 'acc-1', null, confirmDto([{ itemId: 'i1', amount: 6 }])))).toBe(
+        'WITHDRAWAL_EXCEEDS_PENDING',
+      );
+      expect(stock.moveWithin).not.toHaveBeenCalled();
     });
 
     it('rejects more than pending (409) and a completed order (409), without touching the stock', async () => {
@@ -204,6 +252,36 @@ describe('WithdrawalOrderBusiness', () => {
     });
   });
 
+  describe('Idempotency-Key', () => {
+    afterEach(() => {
+      delete (tx as any).$queryRaw;
+      delete (tx as any).idempotencyKey;
+    });
+
+    it('create: first use takes the number and stores the order; a repeat returns it without a new number or reservation', async () => {
+      const body = dto([{ inputId: 'in-1', depositId: 'd1', originalAmount: 10 }]);
+      withIdempotency(tx);
+      await business.create('acc-1', body, { key: 'wo-k', endpoint: 'POST /withdrawal-orders', body });
+      expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+
+      withIdempotency(tx, { endpoint: 'POST /withdrawal-orders', body, response: { id: 'wo-1', orderNumber: 7 } });
+      const again: any = await business.create('acc-1', body, { key: 'wo-k', endpoint: 'POST /withdrawal-orders', body });
+      expect(again).toEqual({ id: 'wo-1', orderNumber: 7 });
+      expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+      expect(stock.reserveWithin).toHaveBeenCalledTimes(1);
+    });
+
+    it('confirm: a retried withdrawal (same key) does not take the stock out twice, even with stock still pending', async () => {
+      const body = { withdrawalDate: '2026-11-30T12:00:00.000Z', items: [{ itemId: 'i1', amount: 4 }] };
+      const endpoint = 'POST /withdrawal-orders/wo-1/withdrawals';
+      withIdempotency(tx, { endpoint, body, response: { id: 'wo-1', state: 'PARTIAL' } });
+      const again: any = await business.confirm('wo-1', 'acc-1', null, body, { key: 'c-1', endpoint, body });
+      expect(again.state).toBe('PARTIAL');
+      expect(stock.moveWithin).not.toHaveBeenCalled();
+      expect(orders.setWithdrawn).not.toHaveBeenCalled();
+    });
+  });
+
   describe('remove', () => {
     it('releases what each line had pending and deletes the order', async () => {
       current = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }, { id: 'i2', original: 5, withdrawn: 5 }]);
@@ -216,6 +294,37 @@ describe('WithdrawalOrderBusiness', () => {
       stocks.findMatchingSupplyStock.mockResolvedValue(null);
       await business.remove('wo-1', 'acc-1');
       expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.delete).toHaveBeenCalled();
+    });
+
+    it('a PARTIAL order is deleted (releases what is still pending)', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 4 }], { state: WithdrawalState.PARTIAL });
+      await business.remove('wo-1', 'acc-1');
+      expect(orders.delete).toHaveBeenCalled();
+    });
+
+    it('a COMPLETED order is a 409 WITHDRAWAL_ORDER_COMPLETED and nothing is touched', async () => {
+      current = orderRow([{ id: 'i1', original: 10, withdrawn: 10 }], { state: WithdrawalState.COMPLETED });
+      const error = await business.remove('wo-1', 'acc-1').catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'WITHDRAWAL_ORDER_COMPLETED' }));
+      expect(orders.lockOrder).toHaveBeenCalledWith('wo-1', tx);
+      expect(stock.reserveWithin).not.toHaveBeenCalled();
+      expect(orders.delete).not.toHaveBeenCalled();
+    });
+
+    it('the reservation of a scheduled labor is a 409 WITHDRAWAL_ORDER_OF_ACTIVITY (managed from the labor)', async () => {
+      orders.isActivityReservation.mockResolvedValue(true);
+      const error = await business.remove('wo-1', 'acc-1').catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'WITHDRAWAL_ORDER_OF_ACTIVITY' }));
+      expect(orders.isActivityReservation).toHaveBeenCalledWith('wo-1', tx);
+      expect(orders.delete).not.toHaveBeenCalled();
+    });
+
+    it('the labor itself still deletes its order (removeWithin has no such guard)', async () => {
+      orders.isActivityReservation.mockResolvedValue(true);
+      await business.removeWithin(tx as any, 'acc-1', 'wo-1');
       expect(orders.delete).toHaveBeenCalled();
     });
   });

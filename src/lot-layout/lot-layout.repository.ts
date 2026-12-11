@@ -88,6 +88,35 @@ export class LotLayoutRepository {
     });
   }
 
+  /**
+   * After a fork (KAN-65 + KAN-76): the open campaigns now on `toLayoutId` take their planning with
+   * them. Crop cycles, campaign expenses, field notes and soil analyses of those campaigns that point
+   * at a lot of the original layout move to its copy (`sourceLotId`). History (stock movements, field
+   * exits) stays on the original lot, like the closed campaigns.
+   */
+  async moveOpenCampaignRecords(toLayoutId: string, db: Db): Promise<void> {
+    await db.$executeRaw`
+      UPDATE crop_cycles r SET "lotId" = l.id
+      FROM lots l, campaigns c
+      WHERE l."layoutId" = ${toLayoutId} AND l."sourceLotId" = r."lotId"
+        AND c.id = r."campaignId" AND c."lotLayoutId" = ${toLayoutId}`;
+    await db.$executeRaw`
+      UPDATE campaign_expenses r SET "lotId" = l.id
+      FROM lots l, campaigns c
+      WHERE l."layoutId" = ${toLayoutId} AND l."sourceLotId" = r."lotId"
+        AND c.id = r."campaignId" AND c."lotLayoutId" = ${toLayoutId}`;
+    await db.$executeRaw`
+      UPDATE field_notes r SET "lotId" = l.id
+      FROM lots l, campaigns c
+      WHERE l."layoutId" = ${toLayoutId} AND l."sourceLotId" = r."lotId"
+        AND c.id = r."campaignId" AND c."lotLayoutId" = ${toLayoutId}`;
+    await db.$executeRaw`
+      UPDATE soil_analyses r SET "lotId" = l.id
+      FROM lots l, campaigns c
+      WHERE l."layoutId" = ${toLayoutId} AND l."sourceLotId" = r."lotId"
+        AND c.id = r."campaignId" AND c."lotLayoutId" = ${toLayoutId}`;
+  }
+
   /** Records (stock, exits, movements…) pointing at any lot of the layout. */
   async countLotReferences(layoutId: string): Promise<number> {
     const lot = { layoutId };

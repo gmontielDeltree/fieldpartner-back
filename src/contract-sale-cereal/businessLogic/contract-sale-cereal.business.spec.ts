@@ -1,4 +1,5 @@
 import { CurrencyCode, NumeratorType, Prisma } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { NotFoundException } from '@nestjs/common';
 import { ContractSaleCerealBusiness } from './contract-sale-cereal.business';
 
@@ -19,6 +20,19 @@ const committed = (mock: jest.Mock) =>
     c.cropId,
     Number(c.deltaKg),
   ]);
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('ContractSaleCerealBusiness (KAN-73)', () => {
   let contracts: Record<string, jest.Mock>;
@@ -44,7 +58,9 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
         kg: D(1000),
         quintalQuote: D(20000),
         usdQuote: null,
+        isActive: true,
       }),
+      deliveredKgOf: jest.fn().mockResolvedValue(new Map()),
       deliveryDatesOf: jest.fn().mockResolvedValue([
         { id: 'd1', kg: D(400) },
         { id: 'd2', kg: D(600) },
@@ -55,6 +71,7 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
         zafra: data.zafra,
         cropId: data.cropId ?? 'soja',
         kg: D(Number(data.kg ?? 1000)),
+        isActive: data.isActive ?? true,
         ...data,
       })),
     };
@@ -107,6 +124,46 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
       expect(committed(stock.commitCropWithin)).toEqual([['c1', '', 'soja', 1000]]);
     });
 
+    it('a contract born withdrawn (isActive false) commits nothing', async () => {
+      await business.create('acc-1', dto({ isActive: false }));
+      expect(stock.commitCropWithin).not.toHaveBeenCalled();
+    });
+
+    describe('Idempotency-Key', () => {
+      const endpoint = 'POST /contract-sale-cereals';
+      afterEach(() => {
+        delete (tx as any).$queryRaw;
+        delete (tx as any).idempotencyKey;
+      });
+
+      it('first use: claims the key in the create transaction, takes the number and commits once', async () => {
+        withIdempotency(tx);
+        await business.create('acc-1', dto(), { key: 'csc-k', endpoint, body: dto() });
+        expect((tx as any).$queryRaw).toHaveBeenCalledTimes(1);
+        expect((tx as any).idempotencyKey.update).toHaveBeenCalledTimes(1);
+        expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+        expect(stock.commitCropWithin).toHaveBeenCalledTimes(1);
+      });
+
+      it('repeat (same key and body): the first contract back, no new number and nothing committed again', async () => {
+        withIdempotency(tx, { endpoint, body: dto(), response: { id: 'csc-1', contractNumber: 7, kg: D(1000) } });
+        const again: any = await business.create('acc-1', dto(), { key: 'csc-k', endpoint, body: dto() });
+        expect(again.id).toBe('csc-1');
+        expect(again.kg.toNumber()).toBe(1000);
+        expect(numerators.takeNext).not.toHaveBeenCalled();
+        expect(contracts.create).not.toHaveBeenCalled();
+        expect(stock.commitCropWithin).not.toHaveBeenCalled();
+      });
+
+      it('the same key with another body is 409 IDEMPOTENCY_KEY_REUSED and nothing is written', async () => {
+        withIdempotency(tx, { endpoint, body: dto(), response: { id: 'csc-1' } });
+        const other = dto({ kg: 2000 });
+        expect(await codeOf(business.create('acc-1', other, { key: 'csc-k', endpoint, body: other }))).toBe('IDEMPOTENCY_KEY_REUSED');
+        expect(numerators.takeNext).not.toHaveBeenCalled();
+        expect(stock.commitCropWithin).not.toHaveBeenCalled();
+      });
+    });
+
     it('a body currency wins over the account one', async () => {
       await business.create('acc-1', dto({ currency: CurrencyCode.USD }));
       expect(contracts.create.mock.calls[0][0].currency).toBe(CurrencyCode.USD);
@@ -157,12 +214,63 @@ describe('ContractSaleCerealBusiness (KAN-73)', () => {
       ]);
     });
 
+    it('active → inactive: releases what is committed and not delivered yet (kg − delivered), in the same transaction', async () => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 300]]));
+      await business.update('csc-1', 'acc-1', { isActive: false } as any);
+      expect(contracts.update.mock.calls[0][1].isActive).toBe(false);
+      expect(contracts.deliveredKgOf).toHaveBeenCalledWith(['csc-1'], tx);
+      expect(committed(stock.commitCropWithin)).toEqual([['c1', '', 'soja', -700]]);
+    });
+
+    it('active → inactive with everything (or more) delivered: nothing to release', async () => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 1200]]));
+      await business.update('csc-1', 'acc-1', { isActive: false } as any);
+      expect(stock.commitCropWithin).not.toHaveBeenCalled();
+    });
+
+    it('inactive → inactive (repeat) commits nothing; inactive → active commits kg − delivered again', async () => {
+      contracts.lock.mockResolvedValue({ ...(await contracts.lock()), isActive: false });
+      await business.update('csc-1', 'acc-1', { isActive: false } as any);
+      expect(stock.commitCropWithin).not.toHaveBeenCalled();
+
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 100]]));
+      await business.update('csc-1', 'acc-1', { isActive: true } as any);
+      expect(committed(stock.commitCropWithin)).toEqual([['c1', '', 'soja', 900]]);
+    });
+
+    it('editing an active contract does not read the delivered kg (only the difference, as before)', async () => {
+      await business.update('csc-1', 'acc-1', { kg: 1500 } as any);
+      expect(contracts.deliveredKgOf).not.toHaveBeenCalled();
+    });
+
     it('another campaign and zafra: the kg move from one balance to the other', async () => {
       await business.update('csc-1', 'acc-1', { campaignId: 'c2', zafra: '2026' } as any);
       expect(committed(stock.commitCropWithin)).toEqual([
         ['c1', '', 'soja', -1000],
         ['c2', '2026', 'soja', 1000],
       ]);
+    });
+
+    it.each([
+      ['campaign and zafra', { campaignId: 'c2', zafra: '2026' }],
+      ['crop', { cropId: 'maiz' }],
+    ])('with deliveries, another %s is a 409 CONTRACT_HAS_DELIVERIES and nothing moves', async (_, body) => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 300]]));
+      const error = await business.update('csc-1', 'acc-1', body as any).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(
+        expect.objectContaining({ code: 'CONTRACT_HAS_DELIVERIES', details: { deliveredKg: 300 } }),
+      );
+      expect(contracts.deliveredKgOf).toHaveBeenCalledWith(['csc-1'], tx);
+      expect(contracts.update).not.toHaveBeenCalled();
+      expect(stock.commitCropWithin).not.toHaveBeenCalled();
+    });
+
+    it('with deliveries, the same campaign, zafra and crop can still be edited (kg, quotes…)', async () => {
+      contracts.deliveredKgOf.mockResolvedValue(new Map([['csc-1', 300]]));
+      await business.update('csc-1', 'acc-1', { campaignId: 'c1', cropId: 'soja', kg: 1200 } as any);
+      expect(contracts.update).toHaveBeenCalled();
+      expect(stock.commitCropWithin).toHaveBeenCalled();
     });
 
     it('without zafra in the body: the same campaign keeps it, another campaign goes without', async () => {

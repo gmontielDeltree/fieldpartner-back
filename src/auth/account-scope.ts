@@ -33,13 +33,16 @@ export function accountFilter(caller: Caller): string | undefined {
 
 /**
  * The account a list or create targets.
- * - GENERAL_ADMIN: must name it (`accountId` query param).
+ * - GENERAL_ADMIN: the one named in the `accountId` query param or, if none, their own
+ *   (a GENERAL_ADMIN with an account also uses the main app, which never sends it).
+ *   Without either, 400.
  * - Others: their own account; naming a different one is rejected (403).
  */
 export function resolveTargetAccount(caller: Caller, requested?: string): string {
   if (isGeneralAdmin(caller)) {
-    if (!requested) throw new BadRequestException('Indicá la cuenta con el parámetro accountId');
-    return requested;
+    const target = requested ?? caller.accountId;
+    if (!target) throw new BadRequestException('Indicá la cuenta con el parámetro accountId');
+    return target;
   }
   const own = ownAccountId(caller);
   if (requested && requested !== own) {

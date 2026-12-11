@@ -1,0 +1,21 @@
+meta {
+  name: Update ZipCode
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/zip-codes/{{zipCodeId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "locality": "TANDIL (CENTRO)"
+  }
+}

@@ -1,0 +1,39 @@
+meta {
+  name: Assign Licence Seat
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/licence-assignments/1
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "contact": "Juan Pérez",
+    "email": "juan@productor.com",
+    "fantasyName": "Don Juan",
+    "socialReason": "Juan Pérez SA",
+    "tributaryCode": "30-12345678-9",
+    "phone": "+54 9 11 5555-5555",
+    "hectaresAllowed": 400,
+    "zoneId": "{{cooperativeZoneId}}",
+    "categoryId": "{{cooperativeCategoryId}}",
+    "admin": {
+      "username": "Juan Pérez",
+      "email": "admin@productor.com",
+      "password": "Temporal1!"
+    }
+  }
+}
+
+docs {
+  Crea la cuenta A del productor + su licencia + su primer ADMIN (Cognito, contraseña temporal).
+  V3: Σ hectáreas asignadas ≤ maxHectares de la cooperativa → si no, 409 HECTARE_LIMIT_EXCEEDED.
+}

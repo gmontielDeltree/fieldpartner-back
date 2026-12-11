@@ -7,7 +7,14 @@ import { TransportDocumentBusiness } from '../../transport-document/businessLogi
 import { CertificateDepositRepository } from '../certificate-deposit.repository';
 import { CertificateDepositRowDto, CreateCertificateDepositDto } from '../dto/create-certificate-deposit.dto';
 import { CertificateDepositRow } from '../dto/certificate-deposit.dto';
-import { assertUniqueRows, deliveries, documentFor, documentNumberOf, matchDocuments } from './certificate-deposit.rules';
+import {
+  assertUniqueRows,
+  contractIdsOf,
+  deliveries,
+  documentFor,
+  documentNumberOf,
+  matchDocuments,
+} from './certificate-deposit.rules';
 
 const text = (value?: string | null) => (value ?? '').trim();
 const ref = (value?: string | null) => text(value) || null;
@@ -47,7 +54,9 @@ const rowOf = (row: CertificateDepositRowDto, transportDocumentId: string) => ({
  * Deposit certificates (KAN-73). Creating one is one transaction: the certificate and its rows,
  * the transport documents to DELIVERED (`TransportDocumentBusiness.deliverWithin`: locked, all or
  * none, 409 when one is already delivered) and the rows' kg to the delivered grain of each
- * document's field exit (`StockBusiness.deliverCropWithin`, which also leaves the committed kg).
+ * document's field exit (`StockBusiness.deliverCropWithin`). Only what each document's sale contract
+ * still had pending leaves the committed kg (contracts locked after the documents): grain delivered
+ * above it, or without a contract, does not eat other contracts' commitment.
  */
 @Injectable()
 export class CertificateDepositBusiness {
@@ -80,6 +89,8 @@ export class CertificateDepositBusiness {
         accountId,
         numbers.map((n) => documentFor(byNumber, n).id),
       );
+      // Before the new rows exist: what each contract still had pending.
+      const pending = await this.certificates.lockContractsPending(accountId, contractIdsOf([...byNumber.values()]), tx);
       const created = await this.certificates.create(
         {
           ...headerOf(dto),
@@ -91,7 +102,7 @@ export class CertificateDepositBusiness {
         },
         tx,
       );
-      await this.stock.deliverCropWithin(tx, accountId, deliveries(dto.transports, byNumber));
+      await this.stock.deliverCropWithin(tx, accountId, deliveries(dto.transports, byNumber, pending));
       return created;
     });
   }

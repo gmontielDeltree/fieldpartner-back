@@ -1,0 +1,35 @@
+meta {
+  name: Assign Licence Seat
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/licence-seats/{{seatNumber}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "username": "Admin La Rural",
+    "email": "admin@larural.example.com",
+    "password": "Temporal#2026",
+    "zoneId": "{{zoneId}}",
+    "cooperativeCategoryId": "{{cooperativeCategoryId}}",
+    "fantasyName": "La Rural",
+    "socialReason": "Cooperativa La Rural Ltda.",
+    "tributaryCode": "30-12345678-9",
+    "phone": "+54 11 5555-5555",
+    "locality": "Pergamino",
+    "province": "Buenos Aires"
+  }
+}
+
+docs {
+  La contraseña solo hace falta si el administrador es nuevo o cambia el email.
+}

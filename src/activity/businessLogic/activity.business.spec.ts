@@ -283,4 +283,45 @@ describe('ActivityBusiness — lot agenda: cycle by keys and reservation (KAN-76
     await business.remove('a-1', 'acc-1');
     expect(repo.remove).toHaveBeenCalled();
   });
+
+  it('update PLANNED → SCHEDULED (scheduling a plan labor): reserves with one new order; stays in the plan', async () => {
+    repo.lock.mockResolvedValueOnce(locked({ status: ActivityStatus.PLANNED, withdrawalOrderId: null }));
+    const result: any = await business.update('a-1', 'acc-1', { status: 'SCHEDULED' } as any);
+    expect(repo.update.mock.calls[0][1].status).toBe('SCHEDULED');
+    expect(repo.update.mock.calls[0][1]).not.toHaveProperty('inPlan');
+    expect(orders.lockedOrder).not.toHaveBeenCalled();
+    expect(orders.removeWithin).not.toHaveBeenCalled();
+    expect(orders.createWithin).toHaveBeenCalledTimes(1);
+    expect(result.withdrawalOrderId).toBe('wo-2');
+  });
+
+  it('update SCHEDULED → SCHEDULED twice with the same body (retry): the order is kept, nothing reserved again', async () => {
+    await business.update('a-1', 'acc-1', { status: 'SCHEDULED' } as any);
+    await business.update('a-1', 'acc-1', { status: 'SCHEDULED' } as any);
+    expect(orders.removeWithin).not.toHaveBeenCalled();
+    expect(orders.createWithin).not.toHaveBeenCalled();
+  });
+
+  it('remove a PLANNED labor: no order to release, just the labor', async () => {
+    repo.lock.mockResolvedValueOnce(locked({ status: ActivityStatus.PLANNED, withdrawalOrderId: null }));
+    await business.remove('a-1', 'acc-1');
+    expect(orders.lockedOrder).not.toHaveBeenCalled();
+    expect(orders.removeWithin).not.toHaveBeenCalled();
+    expect(repo.remove).toHaveBeenCalledWith('a-1', tx);
+  });
+
+  it('a SCHEDULED labor of a closed campaign cannot be removed nor unscheduled (409): hence the campaign does not close with it', async () => {
+    repo.lockCycle.mockResolvedValue({ ...openCycle, campaignState: CampaignState.CLOSED });
+    expect(await codeOf(business.remove('a-1', 'acc-1'))).toBe('CAMPAIGN_CLOSED');
+    expect(await codeOf(business.update('a-1', 'acc-1', { status: 'PLANNED' } as any))).toBe('CAMPAIGN_CLOSED');
+    expect(orders.removeWithin).not.toHaveBeenCalled();
+    expect(repo.remove).not.toHaveBeenCalled();
+  });
+
+  it('another account: update and remove are 404 before touching the order', async () => {
+    repo.lock.mockResolvedValue(null);
+    await expect(business.update('a-1', 'acc-2', { status: 'PLANNED' } as any)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(business.remove('a-1', 'acc-2')).rejects.toBeInstanceOf(NotFoundException);
+    expect(orders.lockedOrder).not.toHaveBeenCalled();
+  });
 });

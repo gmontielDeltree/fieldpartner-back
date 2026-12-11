@@ -1,6 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Caller } from '../auth/roles.guard';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { CompanyRepository } from './company.repository';
 import { CreateCompanyDto } from './dto/create-company.dto';
@@ -38,14 +38,10 @@ export class CompanyService {
 
   async remove(id: string, caller: Caller): Promise<CompanyDto> {
     await this.findOne(id, caller);
-    try {
-      return await this.repository.remove(id);
-    } catch (error) {
-      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use".
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException(`Company ${id} is used by other records`);
-      }
-      throw error;
-    }
+    // Still referenced (FK RESTRICT): 409 RECORD_IN_USE instead of the filter's generic answer.
+    return deleteUnlessInUse(
+      () => this.repository.remove(id),
+      'No se puede borrar la sociedad: la usan contratos u otros registros de la cuenta',
+    );
   }
 }

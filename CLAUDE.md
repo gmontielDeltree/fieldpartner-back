@@ -44,8 +44,12 @@ Responsabilidad de cada capa:
   Un service que inyecta `PrismaService` es un error de estructura.
 - Los errores de negocio usan `BusinessException` + `BusinessErrorCode`
   (`src/common/exceptions/business.exception.ts`). Los errores de Prisma (P2002 → 409,
-  P2003 → 409/400, P2025 → 404) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
-  a mano salvo para dar un mensaje más específico.
+  P2025 → 404, P2003 → 409 `RECORD_IN_USE` en un `DELETE` —el registro sigue referenciado— y 400
+  `INVALID_REFERENCE` en el resto) los traduce el `GlobalExceptionFilter`; no hace falta atraparlos
+  a mano salvo para dar un mensaje más específico: `deleteUnlessInUse(() => repo.remove(id),
+  '<mensaje>')` (`common/exceptions/in-use.ts`) da 409 `RECORD_IN_USE` (o el código que se le pase)
+  con un mensaje en español y sin ids. Nada de `ConflictException` con texto en inglés: el filtro
+  la contestaría como `DUPLICATE_ENTRY`.
 - Al agregar un módulo: registrarlo en `app.module.ts` y actualizar la lista de módulos del
   `CLAUDE.md` del workspace.
 
@@ -57,8 +61,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 1. **Roles explícitos.** `@UseGuards(RolesGuard)` en el controller y `@Roles(...)` a nivel clase
    y/o método. Ningún endpoint de escritura queda sin `@Roles`.
    - **Catálogos globales** (country, category, entity-category, crop, movement-type, input-type, licence-type,
-     type-device, system, feature-module, menu-module y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
+     type-device, system, feature-module, menu-module, zip-code y los futuros): lectura `GET` para usuarios autenticados; `POST`/`PATCH`/`DELETE`
      solo `@Roles(UserRole.GENERAL_ADMIN)`.
+     Las FK hacia un catálogo son `RESTRICT` (nunca el `SET NULL` que Prisma pone por defecto en una
+     relación opcional) y borrar una entrada en uso da 409 `CATALOG_IN_USE` con un mensaje en
+     español (`deleteUnlessInUse(..., BusinessErrorCode.CATALOG_IN_USE)`). Las referencias por
+     código, sin FK, se revisan antes de borrar: el `countryCode` de cuentas, licencias, sociedades,
+     depósitos, terceros y órdenes de compra, y el código de `entity-category` en terceros y cartas
+     de porte. Lo cubre `src/auth/catalog-in-use.spec.ts`; todo catálogo nuevo se agrega ahí.
+     Excepción: los permisos de menú (`user_menu_permissions`) se borran en cascada con su menú.
      No confundir `category` (categorías de **insumos**, `Input.categoryId`) con
      `entity-category` (categorías de **terceros**: contratista, proveedor…; las apps la
      buscan por `code`, el `idCategory` de CouchDB) (KAN-70).
@@ -99,7 +110,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
    y `ChannelGuard`), nunca del header `channel`: el header solo elige el app client al
    loguearse y nadie lo verifica después.
 8. **Throttling** más estricto (`@Throttle`) en endpoints sensibles o costosos (auth, altas
-   que llaman a Cognito).
+   que llaman a Cognito). El límite es por IP **y por ruta**. En `/auth`: 10/min en lo que prueba
+   una contraseña o un código o manda un email (login, complete-new-password, forgot/confirm…) y
+   60/min en `refresh` y `check-email`, que los fronts llaman solos (`src/auth/auth.throttle.spec.ts`).
 9. **Secretos** solo desde env; nunca loguear tokens, passwords ni respuestas de Cognito.
 
 ### Auth (KAN-66)
@@ -123,8 +136,15 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   backoffice. Sin `origin_jti` (revocación de tokens apagada en el pool) no se aplica y se avisa
   en el log. El `logout` solo borra la sesión si es la suya.
 - Cada request autenticado hace una lectura de `users` por `cognitoId` (sesión, estado del
-  usuario y de la cuenta): un usuario o cuenta desactivados pierden el acceso en el request
-  siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token.
+  usuario, de la cuenta y de la licencia): un usuario o cuenta desactivados pierden el acceso en el
+  request siguiente (401 `USER_INACTIVE` / `ACCOUNT_INACTIVE`), no cuando vence el token. Con la
+  misma regla de licencia del login (`licenceRuleApplies` en `auth/session.ts`: canal
+  `fieldpartner_front`, o canal desconocido y usuario no `GENERAL_ADMIN` de una cuenta Cat A), una
+  licencia suspendida, inactiva o vencida corta la sesión abierta con 401 `LICENCE_EXPIRED`, en cada
+  request y en `/auth/refresh`.
+- Primer ingreso (`NEW_PASSWORD_REQUIRED`): cuando Cognito acepta la contraseña temporal, el login
+  revisa cuenta, canal, usuario, licencia y lugar (`assertCanCompleteLogin`) **antes** de devolver el
+  desafío: si no va a poder entrar, no llega a elegir una contraseña nueva.
 - Errores de Cognito con código propio (`USER_NOT_CONFIRMED`, `INVALID_CODE`, `CODE_EXPIRED`,
   `TOO_MANY_ATTEMPTS`, `EMAIL_NOT_VERIFIED`…). `forgot-password` y `resend-verification-code`
   contestan lo mismo para un email que no existe, y un código contra un email que no existe da
@@ -146,6 +166,48 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   GENERAL_ADMIN. `POST /users/:id/reactivate` rehabilita en Cognito y deja `PENDING`: el próximo
   login vuelve a ocupar un lugar con el control de cupo. Solo desde `INACTIVE` (`SUSPENDED` y
   `CANCELLED` → 409 `INVALID_USER_STATE`). Cognito va primero; si falla la base, se revierte.
+  `SUSPENDED` y `CANCELLED` son estados reservados que nadie escribe: `deactivate` sobre ellos también da 409
+  `INVALID_USER_STATE` (no se «lavan» a `INACTIVE`).
+- **Estado de la cuenta y licencia (decisión del 03-12-2026, `account/businessLogic/account-state.rules.ts`):**
+  `PATCH /accounts/:id` valida la transición de `status` (`PENDING` → `ACTIVE`|`CANCELLED`; `ACTIVE` →
+  `INACTIVE`|`SUSPENDED`|`CANCELLED`; `INACTIVE`/`SUSPENDED` → `ACTIVE`|`CANCELLED`; `CANCELLED` terminal; el mismo
+  estado no cambia nada; si no, 409 `INVALID_ACCOUNT_STATE_TRANSITION` con `{ from, to, allowed }`).
+  `PATCH /accounts/:id/licence` (GENERAL_ADMIN, backoffice): `endDate` posterior a hoy (400
+  `LICENCE_END_DATE_INVALID`), `activeUsersAllowed` no menor a los `ACTIVE` (409 `LICENCE_SEATS_IN_USE`, con la
+  licencia `FOR UPDATE` como en el login) y `status` `ACTIVE` ↔ `SUSPENDED` / `INACTIVE` (409
+  `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha. `amountLicencesAllowed`
+  (lugares del licenciador) no baja del lugar asignado más alto, sea de `licence_assignments` (KAN-60) o de
+  `licence_seats` (409 `LICENCE_SEATS_IN_USE`). Una cuenta
+  `CANCELLED` no admite cambios de licencia (409 `ACCOUNT_CANCELLED`); se bloquea la cuenta y después la licencia.
+
+### Licenciador (`licence_front`)
+
+- **Hay dos implementaciones de los lugares** (integración del 11-12-2026): `/licence-assignments` (KAN-60, la
+  referencia del equipo: cada lugar crea la cuenta Cat A del productor; ver § Prisma) y `/licence-seats` (la de
+  abajo, anterior). Quedaron las dos funcionando y **no se ven entre sí** (tablas `licence_assignments` y
+  `licence_seats`); falta decidir con el front del licenciador cuál queda. Las categorías son una sola: las de
+  KAN-74 (`/cooperative-categories`, `src/cooperative-catalog/`). `PATCH /accounts/:id/licence` mira las dos tablas
+  para no bajar `amountLicencesAllowed` de un lugar asignado.
+- Al licenciador entran todos los roles de una cuenta Cat B/C (KAN-60: leen todos, escribe el `ADMIN`), salvo los
+  administradores de un lugar de `/licence-seats`: son usuarios del licenciado dentro de la cuenta de la
+  cooperativa y el login los rechaza (403 `ACCOUNT_CHANNEL_NOT_ALLOWED`, `AuthBusiness.loginUserAllowedIn`).
+- `/licence-seats` (`GET`, `GET|PUT /:seatNumber`, `POST /:seatNumber/release`) son los
+  lugares de la licencia de la cuenta (antes `licences-use` y `/licence-usage`): `GENERAL_ADMIN` o `ADMIN`,
+  canales `licence_front` y `backoffice`, cuenta por `resolveTargetAccount`. La licencia es la `ACTIVE` de la
+  cuenta (o la más reciente) y tiene `amountLicencesAllowed` lugares 1..N; un lugar sin fila o `RELEASED` está
+  disponible. Asignar (licencia vigente, si no 409 `LICENCE_EXPIRED`) guarda el licenciado, la zona (`/zones`, las
+  operativas de la cuenta, no las `/cooperative-zones` de KAN-74) y la
+  categoría (`/cooperative-categories` de KAN-74, código único por cuenta) de la misma cuenta, y crea el administrador del
+  licenciado: AdminCreateUser con contraseña temporal + usuario `USER` `PENDING` de la licencia con todos los
+  menús (compensa en Cognito si falla la base). Mismo email = se conserva; otro email = el anterior queda
+  `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado; el lugar `RELEASED`
+  conserva el vínculo con ese administrador, y volver a asignarlo al mismo email lo reactiva (Cognito habilitado,
+  `PENDING`) en vez de dar 409 `EMAIL_ALREADY_REGISTERED`. Desde `/users`: desactivar al administrador de un lugar
+  `ASSIGNED` da 409 `LICENCE_SEAT_ADMIN` (se libera desde el licenciador, que decide qué pasa con los datos del
+  licenciado) y reactivar al de un lugar liberado también (vuelve solo con su lugar). Las escrituras
+  bloquean la licencia (`FOR UPDATE`); deshabilitar en Cognito al reemplazado/liberado va después del commit y es
+  best-effort (la base ya lo bloquea). Ese usuario no entra a ningún front (`fieldpartner_front` solo acepta
+  Cat A): KAN-60 lo resolvió del otro modo, con una cuenta Cat A propia del licenciado (`/licence-assignments`).
 
 ## 3. Prisma
 
@@ -157,6 +219,14 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   origin/main` verifica que la rama no toque migraciones de main; CI corre los dos
   (`.github/workflows/ci.yml`). Un objeto escrito a mano que `migrate diff` proponga borrar
   se agrega a la lista de `scripts/lib/migration-tools.ts`. Detalle en `CONTRIBUTING.md` § 3.
+- **Nombres únicos sin distinguir mayúsculas:** índices únicos sobre `lower(...)` escritos a mano en
+  la migración (Prisma no los expresa y `migrate diff` no los ve, así que no hace falta sumarlos a
+  `migration-tools.ts`): `zones_accountId_name_key` (`accountId`, `lower(name)`),
+  `crops_descriptionES_key` (`lower("descriptionES")`) y `movement_types_name_key` (`lower(name)`;
+  el front compara los tipos de movimiento por nombre). `seed.sql` usa `ON CONFLICT DO NOTHING` sin
+  target para no chocar con un cultivo o tipo que ya exista con otro id. La API responde 409
+  `DUPLICATE_ENTRY` con un mensaje que dice qué se repite (`writeUnlessDuplicate`,
+  `common/exceptions/duplicate.ts`).
 - Ids: `String @id @default(uuid())`, salvo catálogos existentes con `Int autoincrement`
   (`InputType`). El id lo genera la DB; el front no lo envía.
   **Única excepción:** `MenuModule.id` es un `Int` elegido por el admin (sin autoincrement)
@@ -171,6 +241,17 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `npm run import:couch-menus` trae system/modules/menu-modules: dry-run por defecto, `-- --apply`
   para escribir, idempotente; necesita `COUCHDB_URL` (y `COUCHDB_DB_SUFFIX=_stg` para staging).
   `npm run import:couch-fields` trae campos y lotes (KAN-65), mismas reglas; ver § PostGIS.
+  `import:couch-accounts`, `-campaigns`, `-catalogs` y `-activities` traen cuentas/licencias/usuarios
+  (sin tocar Cognito), zonas/campañas, catálogos de la cuenta y ciclos/plan/labores/ejecuciones:
+  mismas reglas, ids determinísticos (`stableId` del `_id` viejo, sin columnas de enlace), una
+  transacción por cuenta. Matriz, orden, reglas de estado y riesgos en `docs/migracion-de-datos.md`;
+  se prueban con `npm run couch:fake` (fixture `scripts/fixtures/couchdb.json`), nunca contra producción.
+- **Códigos postales (`/zip-codes`, KAN-76):** catálogo global (ex CouchDB `zip-code-arg` / `zip-code-pry`).
+  `GET /zip-codes?countryCode=AR&code=7000` devuelve las localidades de ese código (país ISO de 2 letras y código,
+  los dos obligatorios, en mayúsculas; a lo sumo 50 filas): no se lista el catálogo entero. Un código cubre varias
+  localidades, así que la clave es país + código + localidad + provincia. Se carga con
+  `npm run import:couch-zip-codes` (dry-run por defecto, `-- --apply`, idempotente con `skipDuplicates`; solo
+  `zip-code-pry` lleva `COUCHDB_DB_SUFFIX`, como lo leía el front). Brasil no está: el front usa viacep.
 - **Numeradores (`/numerators`, KAN-71):** `POST /numerators/:type/take` reserva el número
   con un solo `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` (atómico, sin carreras, crea el
   numerador la primera vez); `GET /numerators/:type/peek` solo muestra el próximo. No hay
@@ -212,8 +293,7 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   scoping de `src/zone/`. Necesitan `fullName` o `businessName`; `categories` son códigos de
   `entity_categories` (los desconocidos dan 400). CUIT (`taxCode`) y documento son únicos por cuenta
   (P2002 → 409; varios `null` conviven). Las FK que apuntan a un tercero (órdenes, salidas de campo,
-  contratos) son `RESTRICT`: borrar uno en uso da 409 desde el servicio (el filtro global mapearía
-  P2003 a 400 "referencia inexistente").
+  contratos) son `RESTRICT`: borrar uno en uso da 409 `RECORD_IN_USE` desde el servicio.
 - **Órdenes de compra (KAN-72):** `/purchase-orders` (`?orderNumber=` busca por número). El alta toma
   el número del numerador PURCHASE_ORDER **dentro de la misma transacción** que escribe la orden y
   sus líneas (`NumeratorRepository.takeNext(..., tx)`; si falla, el número vuelve con el rollback).
@@ -234,8 +314,10 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
     que libera la reserva (`sourceType` `WITHDRAWAL_ORDER`, `sourceId` = id de la orden), retirado, historial
     y estado (`COMPLETED` solo con **todas** las líneas retiradas, `PARTIAL` en el medio). Sin stock y sin
     negativo en el depósito, 409 `INSUFFICIENT_STOCK` y no se retira **nada** (antes el front retiraba las
-    líneas que podía). `skipStock` solo actualiza la orden: la ejecución de la actividad ya movió el stock;
-  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan).
+    líneas que podía). `skipStock` no mueve stock (la ejecución de la actividad ya lo movió) pero libera la reserva de lo retirado;
+  - borrar: libera lo pendiente y borra (líneas e historial en cascada; los movimientos quedan). Una orden
+    `COMPLETED` no se borra (409 `WITHDRAWAL_ORDER_COMPLETED`) ni la reserva de una labor programada (409
+    `WITHDRAWAL_ORDER_OF_ACTIVITY`: la maneja la labor, con `removeWithin`).
   La fila de stock de una línea es la de `StockRepository.findMatchingSupplyStock` (la regla de
   `getMatchingSupplyStocks` del front: mismo insumo y depósito, ubicación y lote si los trae, primero la
   campaña de la orden y después el mayor disponible) o, si no hay, la de la línea con la campaña de la orden.
@@ -267,14 +349,17 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   transacción: el alta toma el número del numerador `CEREAL_SALE_CONTRACT` y escribe contrato + fechas de entrega +
   comprometido en `crop_balances` (campaña + zafra + cultivo) vía `StockBusiness.commitCropWithin`; la edición
   bloquea el contrato (`FOR UPDATE`) y aplica solo la diferencia de kg, moviéndola de resumen si cambian campaña,
-  zafra o cultivo. Las fechas que vienen en el PATCH son la lista entera: las que traen `id` se conservan (con lo
+  zafra o cultivo (con entregas no se cambian: 409 `CONTRACT_HAS_DELIVERIES`, lo entregado quedó en el resumen
+  original). Las fechas que vienen en el PATCH son la lista entera: las que traen `id` se conservan (con lo
   entregado), las nuevas se crean y las que faltan se borran; en total no superan los kg del contrato (400
   `DELIVERY_EXCEEDS_CONTRACT`, también al bajar los kg). La zafra es opcional (el formulario no la pide); si viene,
   de la campaña. `amountValue` (kg / 100 × cotización por quintal) y `valueUsdQuote` (kg × USD por kg) los calcula
   el back; la moneda, si no viene, es la de la cuenta. Sociedad, campaña, destino y terceros se validan contra la
   cuenta; las FK son `RESTRICT` (borrar un destino en uso da 409). Lo entregado no se guarda en el contrato: la
-  respuesta trae `deliveredKg`, la suma de los renglones de certificado de sus cartas de porte. Arranca de cero, sin
-  importador.
+  respuesta trae `deliveredKg`, la suma de los renglones de certificado de sus cartas de porte, y `overDeliveredKg`
+  (lo entregado por encima de `kg`: no se bloquea, se informa). Dar de baja (`isActive: false`) libera lo comprometido
+  no entregado en la misma transacción y reactivarlo lo vuelve a comprometer; un contrato inactivo no compromete
+  (`activationChanges`). Arranca de cero, sin importador.
 - **Cartas de porte (KAN-73):** `/transport-documents` (`?documentNumber=`, `?contractId=`) y `PATCH /transport-documents/:id`;
   no hay DELETE. El número es único por cuenta (P2002 → 409). Sociedad,
   salida de campo, contrato de venta y vehículos son FK de la cuenta (`RESTRICT`: borrar un vehículo o una sociedad en uso
@@ -289,7 +374,9 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   por número (decisión del usuario: hay que cargar las cartas antes; si falta alguna, 400 `INVALID_REFERENCE` con
   `details.documentNumbers`), una sola vez por certificado y una sola vez en total (`transportDocumentId` único). El alta
   es **una** transacción: certificado + renglones + cartas a `DELIVERED` (`deliverWithin`) + entregado en
-  `crop_balances` (`StockBusiness.deliverCropWithin`, que también baja lo comprometido sin pasar de 0) con los kg de
+  `crop_balances` (`StockBusiness.deliverCropWithin`; lo comprometido baja solo lo que el contrato de cada carta tenía
+  pendiente —kg − ya entregado, con los contratos `FOR UPDATE` después de las cartas—: lo entregado de más, o sin
+  contrato, no se come el comprometido de otros contratos) con los kg de
   cada renglón en la campaña + zafra + cultivo **de la salida de campo de su carta** (el formulario no carga el cultivo
   y la campaña del encabezado es opcional). Encabezado (depositario, depositante, tarifas, pesos, servicios) en columnas
   planas, importes en `Decimal`. La respuesta trae `deliveredKg` (suma de los renglones). Arranca de cero, sin importador.
@@ -361,6 +448,49 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   Lote y campaña de la cuenta (`src/common/lot-record/`), campaña cerrada → 409 `CAMPAIGN_CLOSED` (también para editar o
   borrar uno de ella). Un lote con ciclos, recorridas o análisis se archiva, no se borra (`LotRepository.countReferences`).
   `@nestjs/mapped-types` v12 es solo ESM: Node lo carga, Jest no (un spec que importe un DTO con `PartialType` lo mockea).
+- **Idempotencia (`Idempotency-Key`, decisión del 03-12-2026):** `src/common/idempotency/`. Header opcional en
+  los POST con efecto en stock o con número (movimientos, transferencias, transformaciones, salidas de campo, alta y
+  retiro de órdenes de retiro, alta de órdenes de compra y de contratos de venta, ejecución de labores). El controller lo lee con
+  `@IdempotencyKey()`, el service arma `idempotencyOf(key, '<MÉTODO> <ruta con ids>', dto)` y el business envuelve
+  el cuerpo de su `$transaction` con `runIdempotent(tx, accountId, idem, …)`: reclama la clave con
+  `INSERT … ON CONFLICT DO NOTHING` en `idempotency_keys` (única por cuenta + clave) **en la misma transacción** que
+  el efecto y guarda la respuesta (Decimal y Date etiquetados). Repetido → respuesta guardada; otra ruta o body →
+  409 `IDEMPOTENCY_KEY_REUSED`; sin header, nada cambia. Un POST nuevo con efecto en stock debería sumarse. CORS lo
+  permite (`main.ts`).
+- **Catálogos de cooperativa (KAN-74, fase 1 de KAN-60):** módulo `src/cooperative-catalog/` con
+  `/cooperative-zones` y `/cooperative-categories` (antes `/zones` y `/cooperative-categories` de
+  fieldpartner-auth; ojo: `/zones` del back son las zonas **operativas** de la cuenta, otra cosa). Tablas
+  `cooperative_zones` y `cooperative_categories` (código + descripción). Un solo service, repository y business
+  parametrizados por tipo; los dos controllers heredan las rutas de una base común. Solo cuentas B/C (Cat A → 403
+  `ACCOUNT_NOT_COOPERATIVE`), canales `licence_front` y `backoffice`. Leen todos los roles de la cuenta; escriben
+  ADMIN y GENERAL_ADMIN (con `?accountId=`). Código alfanumérico de hasta 6, guardado en mayúsculas (`CHECK` en la
+  migración), único por cuenta (409 `DUPLICATE_ENTRY` con el código) y **editable**: las asignaciones de licencias
+  apuntan por id. Borrar uno en uso da 409 `RECORD_IN_USE`. Arranca de cero, sin importador.
+- **Asignación de licencias (KAN-60, spec M103):** módulo `src/licence-assignment/`, `/licence-assignments` (`GET`, `GET
+  /:seatNumber`, `POST /:seatNumber`, `PATCH /:seatNumber`, `POST /:seatNumber/release`), canales `licence_front` y
+  `backoffice`; leen todos los roles de la cooperativa, escriben ADMIN y GENERAL_ADMIN (`?accountId=`). La cooperativa (B/C)
+  tiene `amountLicencesAllowed` lugares en su licencia activa. **Asignar un lugar crea la cuenta Cat A propia del productor**
+  (decisión del usuario: los usuarios B/C no entran al front y el back aísla por cuenta) con su licencia (tipo y fechas de
+  la cooperativa, `activeUsersAllowed` = `LicenceType.allowedUsersCount`, `amountLicencesAllowed` = hectáreas) y su
+  primer ADMIN (Cognito con contraseña temporal, todos los menús; si falla la base se borra de Cognito). Después el
+  productor maneja sus usuarios desde el front. La tabla `licence_assignments` (= LicenciaUso) guarda los datos del
+  licenciado que carga la cooperativa (contacto y email obligatorios; **no** van a `Company`), zona y categoría (KAN-74,
+  de la misma cuenta) y `hectaresAllowed`, que se espeja en `Account.maxHectares` del productor. Código del lugar
+  `{tipo}{NNNN}{SSSS}` (`licence-assignment.rules.ts`). Cada escritura bloquea primero la fila de la cooperativa (`FOR
+  UPDATE`) y valida ahí V3 (Σ `hectaresAllowed` ≤ `maxHectares` de la cooperativa, 409 `HECTARE_LIMIT_EXCEEDED` con
+  `details`) y que el lugar esté libre (409 `SEAT_ALREADY_ASSIGNED`; además, índice único parcial
+  `licence_assignments_seat_assigned_key` sobre los `ASSIGNED`). Orden de bloqueo: cooperativa → productor. Editar no
+  deja bajar las hectáreas por debajo de lo que el productor tiene en campos activos. Liberar deja la asignación
+  `RELEASED` (historia) y la cuenta del productor `INACTIVE` con sus datos; reasignar crea otro productor. Los contadores
+  (en uso, hectáreas asignadas, campos y hectáreas del productor) se calculan al leer, no se guardan. `GET
+  /accounts/:id` acepta USER (cuenta propia). Arranca de cero, sin importador.
+- **Límite de hectáreas de los campos (V5, KAN-60):** Σ hectáreas geodésicas de los campos **activos** (no archivados) de
+  una cuenta ≤ `Account.maxHectares` (para un productor, las que le asignó la cooperativa). No se suman lotes: están
+  versionados por layout y quedan dentro de su campo. Se valida al crear un campo y al cambiar su contorno, en la
+  transacción y con la fila de la cuenta bloqueada (`FieldRepository.lockAccountMaxHectares`, `FOR UPDATE`); orden de
+  bloqueo: cuenta → campo (→ lotes). 409 `HECTARE_LIMIT_EXCEEDED` con `details` (`maxHectares`, `usedHectares`,
+  `requestedHectares`, `availableHectares`). `maxHectares = 0` es **sin límite** (las cuentas A existentes). La regla
+  está en `src/common/hectare-limit.ts` (la usa también la asignación de licencias para V3).
 - Si un cambio afecta datos de referencia, actualizar `prisma/seed.sql` (idempotente,
   `ON CONFLICT`).
 - Datos de prueba ("fruta") para probar casuísticas del front: `prisma/test-data.sql`, colgados
@@ -394,8 +524,13 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   deadlocks.
 - **Layout congelado** (`lockedAt`, o lo usa una campaña cerrada): no se edita en el lugar.
   Desde una campaña abierta (`?campaignId=`) se copia, todas las campañas abiertas que lo
-  compartían pasan a la copia y la escritura cae ahí (`LotLayoutBusiness.writableLayout`).
-  Cerrar una campaña congela su layout (`CampaignBusiness.lockLayoutIfClosed`).
+  compartían pasan a la copia y la escritura cae ahí (`LotLayoutBusiness.writableLayout`), con sus ciclos, gastos,
+  recorridas y análisis movidos a los lotes copiados (`moveOpenCampaignRecords`; stock y salidas quedan en el original).
+  Cerrar una campaña congela su layout (`CampaignBusiness.lockLayoutIfClosed`, en la misma transacción que el cierre)
+  y no se puede con labores `PLANNED` o `SCHEDULED` (409 `CAMPAIGN_HAS_PENDING_ACTIVITIES`). Una campaña cerrada no se
+  reabre (409 `CAMPAIGN_CLOSED`) y no se le saca una zafra que usen ciclos o contratos de venta (409
+  `CAMPAIGN_ZAFRA_IN_USE` con la lista). Estados y transiciones de todo el back, decisiones y contrato para los
+  frontends: `docs/estados-y-transiciones.md`.
 - **Toda campaña tiene layout** (`Campaign.lotLayoutId` NOT NULL). Al crearla, con
   `lotLayoutId` comparte ese layout ("continuar"); sin él se crea uno vacío con el nombre de la
   campaña, en la misma transacción ("independiente" o primera campaña). Al borrarla se borra
@@ -415,6 +550,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 
 - Toda lógica en `businessLogic/` y toda regla de autorización (roles, scoping) lleva un
   `*.spec.ts`. Cognito siempre mockeado; los tests nunca tocan AWS.
+- Despliegue (imagen Docker, variables, migraciones al arrancar): `docs/despliegue.md`. El back responde igual
+  en `/api/<ruta>` y en `/<ruta>` (`src/common/http/api-prefix.ts`): ninguna ruta nueva puede empezar con `/api`.
 - Antes de dar algo por terminado: `npm run build`, `npm test` y `npm run lint` (0 warnings);
   si hubo cambios de schema, también `npm run db:check-drift`. CI (`npm run lint:check`, sin
   `--fix`) corre lo mismo en cada PR.

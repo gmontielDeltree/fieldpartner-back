@@ -44,8 +44,9 @@ export class LotLayoutBusiness {
    * Resolves the layout a lot write may change, inside the caller's transaction (the layout
    * row stays locked until it ends). An open layout is written in place. A locked one is
    * history: the write is only allowed from an open campaign that uses it (`campaignId`), and
-   * then the layout is copied, every open campaign sharing it moves to the copy, and the
-   * write lands there. Closed campaigns keep the original untouched.
+   * then the layout is copied, every open campaign sharing it moves to the copy (with the records
+   * of its planning, see `moveOpenCampaignRecords`), and the write lands there. Closed campaigns
+   * keep the original untouched.
    */
   async writableLayout(layoutId: string, campaignId: string | undefined, tx: Db): Promise<WritableLayout> {
     await this.layouts.lockForUpdate(layoutId, tx);
@@ -76,6 +77,9 @@ export class LotLayoutBusiness {
     );
     const copied = await this.layouts.copyLots(layout.id, copy.id, tx);
     await this.layouts.moveOpenCampaigns(layout.id, copy.id, tx);
+    // Their cycles, expenses, notes and analyses follow them to the copied lots: otherwise the
+    // plan of an open campaign stays on lots that are no longer in its layout.
+    await this.layouts.moveOpenCampaignRecords(copy.id, tx);
     return {
       layoutId: copy.id,
       forkedFromLayoutId: layout.id,

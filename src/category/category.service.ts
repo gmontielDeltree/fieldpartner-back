@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { CategoryRepository } from './category.repository';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -28,6 +30,10 @@ export class CategoryService {
 
   async remove(id: string) {
     await this.findOne(id);
-    return this.categoryRepository.remove(id);
+    return deleteUnlessInUse(
+      () => this.categoryRepository.remove(id),
+      'No se puede borrar la categoría de insumos: la usan insumos',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }

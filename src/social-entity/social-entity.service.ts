@@ -1,6 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Caller } from '../auth/roles.guard';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { SocialEntityRepository } from './social-entity.repository';
 import { CreateSocialEntityDto } from './dto/create-social-entity.dto';
@@ -47,15 +47,11 @@ export class SocialEntityService {
 
   async remove(id: string, caller: Caller): Promise<SocialEntityDto> {
     await this.findOne(id, caller);
-    try {
-      return await this.repository.remove(id);
-    } catch (error) {
-      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use".
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException(`Third party ${id} is used by other records`);
-      }
-      throw error;
-    }
+    // Still referenced (FK RESTRICT): 409 RECORD_IN_USE instead of the filter's generic answer.
+    return deleteUnlessInUse(
+      () => this.repository.remove(id),
+      'No se puede borrar el tercero: lo usan órdenes, contratos u otros registros de la cuenta',
+    );
   }
 
   private async assertCategories(codes: string[] | undefined): Promise<void> {

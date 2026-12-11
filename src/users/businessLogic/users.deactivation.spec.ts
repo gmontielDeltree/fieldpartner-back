@@ -87,6 +87,21 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
       expect(calls).toEqual([]);
     });
 
+    it('licenciador: the administrator of an ASSIGNED seat is released from the licenciador (409, nothing touched)', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ licenceSeat: { seatNumber: 4, status: 'ASSIGNED' } }));
+      const error = await business.executeDeactivate('usr-1', generalAdmin).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'LICENCE_SEAT_ADMIN', details: { seatNumber: 4 } }));
+      expect(calls).toEqual([]);
+    });
+
+    it('licenciador: the former administrator of a RELEASED seat (already INACTIVE) is deactivated as usual', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        target({ state: UserState.INACTIVE, licenceSeat: { seatNumber: 4, status: 'RELEASED' } }),
+      );
+      await expect(business.executeDeactivate('usr-1', generalAdmin)).resolves.toMatchObject({ state: 'INACTIVE' });
+    });
+
     it('an ADMIN cannot reach another account (404)', async () => {
       prisma.user.findUnique.mockResolvedValue(target({ licence: { accountId: 'acc-OTHER' } }));
       await expect(business.executeDeactivate('usr-1', accountAdmin)).rejects.toBeInstanceOf(NotFoundException);
@@ -104,6 +119,27 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
 
       await expect(business.executeDeactivate('usr-1', accountAdmin)).rejects.toThrow('db down');
       expect(calls).toEqual(['cognito:disable', 'cognito:enable']);
+    });
+
+    it('a PENDING user (never logged in) can be deactivated too: PENDING → INACTIVE', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ state: UserState.PENDING }));
+      expect((await business.executeDeactivate('usr-1', accountAdmin)).state).toBe('INACTIVE');
+      expect(calls).toEqual(['cognito:disable', 'db:INACTIVE', 'cognito:signOut']);
+    });
+
+    it('idempotent: deactivating an INACTIVE user again answers INACTIVE without error', async () => {
+      prisma.user.findUnique.mockResolvedValue(target({ state: UserState.INACTIVE }));
+      expect((await business.executeDeactivate('usr-1', accountAdmin)).state).toBe('INACTIVE');
+      expect(cognito.adminEnableUser).not.toHaveBeenCalled();
+    });
+
+    it.each([UserState.SUSPENDED, UserState.CANCELLED])('a %s user cannot be deactivated (409, nothing touched): no "washing" into INACTIVE', async (state) => {
+      prisma.user.findUnique.mockResolvedValue(target({ state }));
+      const error = await business.executeDeactivate('usr-1', accountAdmin).catch((e) => e);
+      expect(error).toBeInstanceOf(BusinessException);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'INVALID_USER_STATE', details: { state } }));
+      expect(calls).toEqual([]);
     });
 
     it('an already INACTIVE user is not re-enabled if the DB fails', async () => {
@@ -144,6 +180,16 @@ describe('UsersBusiness — deactivation (KAN-68)', () => {
 
       expect(error.code).toBe('INVALID_USER_STATE');
       expect(error.getStatus()).toBe(409);
+      expect(calls).toEqual([]);
+    });
+
+    it('licenciador: the former administrator of a RELEASED seat comes back only with its seat (409, nothing touched)', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        target({ state: UserState.INACTIVE, licenceSeat: { seatNumber: 2, status: 'RELEASED' } }),
+      );
+      const error = await business.executeReactivate('usr-1', generalAdmin).catch((e) => e);
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'LICENCE_SEAT_ADMIN', details: { seatNumber: 2 } }));
       expect(calls).toEqual([]);
     });
 

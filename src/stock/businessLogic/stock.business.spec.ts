@@ -1,4 +1,5 @@
 import { InOutDirection, Prisma, StockItemType } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { StockBusiness } from './stock.business';
 
 const D = (n: number) => new Prisma.Decimal(n);
@@ -10,6 +11,19 @@ const codeOf = (promise: Promise<unknown>) =>
     () => 'no error',
     (e) => e.getResponse().code,
   );
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('StockBusiness', () => {
   let repo: Record<string, jest.Mock>;
@@ -55,6 +69,26 @@ describe('StockBusiness', () => {
     expect(movementRecords()).toEqual([
       expect.objectContaining({ accountId: 'acc-1', stockId: 'd1/A', direction: 'IN', userId: 'u1', groupId: null }),
     ]);
+  });
+
+  it('Idempotency-Key: first use claims the key in the same transaction; a repeat returns the stored answer and moves nothing', async () => {
+    const body = { ...supplyLine, direction: InOutDirection.IN, amount: 10, info };
+    const request = { key: 'k-1', endpoint: 'POST /stock-movements', body };
+    withIdempotency(tx);
+    await business.move('acc-1', 'u1', body as any, request);
+    expect((tx as any).$queryRaw).toHaveBeenCalledTimes(1);
+    expect((tx as any).idempotencyKey.update).toHaveBeenCalledTimes(1);
+    expect(rows.get('d1/A')?.currentStock.toNumber()).toBe(10);
+
+    withIdempotency(tx, { endpoint: request.endpoint, body, response: { groupId: null, movements: [{ id: 'mv-1' }], stocks: [] } });
+    const again = await business.move('acc-1', 'u1', body as any, request);
+    expect(again.movements).toEqual([{ id: 'mv-1' }]);
+    expect(rows.get('d1/A')?.currentStock.toNumber()).toBe(10);
+
+    const other = await business.move('acc-1', 'u1', { ...body, amount: 11 } as any, { ...request, body: { ...body, amount: 11 } }).catch((e) => e);
+    expect(other.getResponse().code).toBe('IDEMPOTENCY_KEY_REUSED');
+    delete (tx as any).$queryRaw;
+    delete (tx as any).idempotencyKey;
   });
 
   it('rejects an outflow larger than the stock when the deposit does not allow negative', async () => {
@@ -182,12 +216,19 @@ describe('StockBusiness', () => {
 
   it('KAN-73: deliverCropWithin adds the kg to delivered and leaves the committed (never below zero), per balance', async () => {
     await business.deliverCropWithin(tx as any, 'acc-1', [
-      { campaignId: 'c1', cropId: 'soja', deltaKg: 60 },
-      { campaignId: 'c1', cropId: 'soja', deltaKg: 70 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 60, releaseKg: 60 },
+      { campaignId: 'c1', cropId: 'soja', deltaKg: 70, releaseKg: 70 },
     ]);
     expect(repo.lockCropBalance).toHaveBeenCalledTimes(1);
     const [, amounts] = repo.updateCropBalance.mock.calls[0];
     expect([amounts.deliveredKg.toNumber(), amounts.committedKg.toNumber()]).toEqual([130, 0]);
+  });
+
+  it('e2e: delivered over the contract only releases its pending kg (the committed of others stays)', async () => {
+    // Committed 100 = this contract's 14 pending + 86 of other contracts; 20 delivered.
+    await business.deliverCropWithin(tx as any, 'acc-1', [{ campaignId: 'c1', cropId: 'soja', deltaKg: 20, releaseKg: 14 }]);
+    const [, amounts] = repo.updateCropBalance.mock.calls[0];
+    expect([amounts.deliveredKg.toNumber(), amounts.committedKg.toNumber()]).toEqual([20, 86]);
   });
 
 });

@@ -1,11 +1,33 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { HttpStatus } from '@nestjs/common';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
-import { AccountCategory, AccountStatus, CurrencyCode, LicenceStatus, UserRole, UserState } from '@prisma/client';
+import {
+  AccountCategory,
+  AccountStatus,
+  CurrencyCode,
+  LicenceAssignmentStatus,
+  LicenceSeatStatus,
+  LicenceStatus,
+  Prisma,
+  UserRole,
+  UserState,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CognitoService } from '../../cognito/cognito.service';
+import { normalizeEmail } from '../../common/dto/normalize-email';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { UpdateCountersDto } from '../dto/update-counters.dto';
+import { UpdateAccountDto } from '../dto/update-account.dto';
+import { UpdateLicenceDto } from '../dto/update-licence.dto';
+import { AccountDetailDto } from '../dto/account-detail.dto';
+import {
+  assertAccountNotCancelled,
+  assertAccountTransition,
+  assertLicenceAmount,
+  assertLicenceEndDate,
+  assertLicenceTransition,
+  assertSeats,
+} from './account-state.rules';
 import { ACCOUNT_DETAIL_SELECT, toAccountDetail } from '../dto/account-detail.dto';
 
 @Injectable()
@@ -40,18 +62,22 @@ export class AccountBusiness {
         throw new BadRequestException('maxHectares is required and must be > 0 for Category B/C accounts');
     }
 
+    // The ADMIN's email is stored and sent to Cognito trimmed and in lower case, as the login
+    // looks it up (with capitals the ADMIN could never log in).
+    const adminEmail = dto.user ? normalizeEmail(dto.user.email) : undefined;
+
     // Pre-check: fail fast if the email already exists in the DB.
     // This avoids an unnecessary Cognito API call when the email is already taken locally,
     // and provides a clear 409 instead of a constraint error from Prisma.
-    if (dto.user?.email) {
+    if (adminEmail) {
       const existing = await this.prisma.user.findUnique({
-        where:  { email: dto.user.email.toLowerCase() },
+        where:  { email: adminEmail },
         select: { id: true },
       });
       if (existing) {
         throw new BusinessException(
           BusinessErrorCode.EMAIL_ALREADY_REGISTERED,
-          `El email ${dto.user.email} ya tiene una cuenta registrada`,
+          `El email ${adminEmail} ya tiene una cuenta registrada`,
           HttpStatus.CONFLICT,
         );
       }
@@ -63,7 +89,7 @@ export class AccountBusiness {
     let cognitoId: string | undefined;
     if (dto.user) {
       const cognitoResult = await this.cognito.registerAdminUser({
-        email:    dto.user.email,
+        email:    adminEmail,
         username: dto.user.username,
         password: dto.user.password,
         language: dto.user.language,
@@ -116,7 +142,7 @@ export class AccountBusiness {
             data: {
               licenceId:  licence.id,
               cognitoId:  cognitoId,
-              email:      dto.user.email,
+              email:      adminEmail,
               username:   dto.user.username,
               language:   dto.user.language,
               role:       UserRole.ADMIN,
@@ -179,7 +205,7 @@ export class AccountBusiness {
             data: {
               licenceId: licence.id,
               cognitoId: cognitoId,
-              email: dto.user.email,
+              email: adminEmail,
               username: dto.user.username,
               language: dto.user.language,
               role: UserRole.ADMIN,
@@ -202,11 +228,97 @@ export class AccountBusiness {
       });
     } catch (error) {
       // DB failed — delete the Cognito user to avoid orphaned registrations
-      if (cognitoId && dto.user?.email) {
-        await this.cognito.deleteUser(dto.user.email);
+      if (cognitoId && adminEmail) {
+        await this.cognito.deleteUser(adminEmail);
       }
       throw error;
     }
+  }
+
+  /**
+   * PATCH /accounts/:id. The status follows the transition table (`ACCOUNT_TRANSITIONS`; the same
+   * status is a no-op): the account row is locked so two backoffice edits do not race.
+   */
+  async update(accountId: string, dto: UpdateAccountDto): Promise<AccountDetailDto> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM accounts WHERE id = ${accountId} FOR UPDATE`;
+      const current = await tx.account.findUnique({ where: { id: accountId }, select: { status: true } });
+      if (!current) throw new NotFoundException(`Account ${accountId} not found`);
+      assertAccountTransition(current.status, dto.status);
+      const account = await tx.account.update({ where: { id: accountId }, data: dto, select: ACCOUNT_DETAIL_SELECT });
+      return toAccountDetail(account);
+    });
+  }
+
+  /**
+   * PATCH /accounts/:id/licence: renew or extend (`endDate` after today), seats (never below the
+   * ACTIVE users) and the stored status (ACTIVE ↔ SUSPENDED, ACTIVE ↔ INACTIVE). The licence is
+   * locked with the same `FOR UPDATE` the login takes before giving a seat, so a first login and a
+   * seat cut cannot both pass. Answers the account detail.
+   */
+  async updateLicence(accountId: string, dto: UpdateLicenceDto): Promise<AccountDetailDto> {
+    return this.prisma.$transaction(async (tx) => {
+      // Account first, then licence (the order PATCH /accounts/:id uses): a cancellation running at
+      // the same time cannot slip in between.
+      await tx.$queryRaw`SELECT id FROM accounts WHERE id = ${accountId} FOR UPDATE`;
+      const account = await tx.account.findUnique({ where: { id: accountId }, select: { status: true } });
+      if (!account) throw new NotFoundException(`Account ${accountId} not found`);
+      assertAccountNotCancelled(account.status);
+
+      const licences = await tx.licence.findMany({
+        where: { accountId, ...(dto.licenceId && { id: dto.licenceId }) },
+        select: { id: true, status: true, startDate: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      const target = licences.find((l) => l.status === LicenceStatus.ACTIVE) ?? licences[0];
+      if (!target) throw new NotFoundException(`Licence of account ${accountId} not found`);
+      await tx.$queryRaw`SELECT id FROM licences WHERE id = ${target.id} FOR UPDATE`;
+
+      assertLicenceTransition(target.status, dto.status);
+      if (dto.endDate !== undefined) assertLicenceEndDate(new Date(dto.endDate), target.startDate);
+      if (dto.activeUsersAllowed !== undefined) {
+        assertSeats(dto.activeUsersAllowed, await tx.user.count({ where: { licenceId: target.id, state: UserState.ACTIVE } }));
+      }
+      // Licenciador seats (Cat B/C): never below an assigned seat (see assertLicenceAmount).
+      if (dto.amountLicencesAllowed !== undefined) {
+        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat(tx, accountId, target.id));
+      }
+      await tx.licence.update({
+        where: { id: target.id },
+        data: {
+          ...(dto.status && { status: dto.status }),
+          ...(dto.endDate && { endDate: new Date(dto.endDate) }),
+          ...(dto.activeUsersAllowed !== undefined && { activeUsersAllowed: dto.activeUsersAllowed }),
+          ...(dto.amountLicencesAllowed !== undefined && { amountLicencesAllowed: dto.amountLicencesAllowed }),
+        },
+        select: { id: true },
+      });
+      const detail = await tx.account.findUnique({ where: { id: accountId }, select: ACCOUNT_DETAIL_SELECT });
+      if (!detail) throw new NotFoundException(`Account ${accountId} not found`);
+      return toAccountDetail(detail);
+    });
+  }
+
+  /**
+   * Highest seat number assigned in the licenciador, 0 if none: the cooperative's assignments to
+   * producers (`licence_assignments`, KAN-60) and the seats of the licence in `licence_seats`.
+   */
+  private async highestAssignedSeat(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    licenceId: string,
+  ): Promise<number> {
+    const [assignments, seats] = await Promise.all([
+      tx.licenceAssignment.aggregate({
+        where: { licensorAccountId: accountId, status: LicenceAssignmentStatus.ASSIGNED },
+        _max: { seatNumber: true },
+      }),
+      tx.licenceSeat.aggregate({
+        where: { licenceId, status: LicenceSeatStatus.ASSIGNED },
+        _max: { seatNumber: true },
+      }),
+    ]);
+    return Math.max(assignments._max.seatNumber ?? 0, seats._max.seatNumber ?? 0);
   }
 
   async getLimits(accountId: string) {

@@ -28,6 +28,20 @@ export class CountryRepository {
     return this.prisma.country.update({ select: COUNTRY_SELECT, where: { id }, data: dto });
   }
 
+  /** Whether a record keeps the country as its code (text, without FK). */
+  async isCodeInUse(code: string): Promise<boolean> {
+    const where = { countryCode: code };
+    const counts = await Promise.all([
+      this.prisma.account.count({ where }),
+      this.prisma.licence.count({ where }),
+      this.prisma.company.count({ where }),
+      this.prisma.deposit.count({ where }),
+      this.prisma.socialEntity.count({ where }),
+      this.prisma.purchaseOrder.count({ where }),
+    ]);
+    return counts.some((count) => count > 0);
+  }
+
   remove(id: string) {
     return this.prisma.country.delete({ select: COUNTRY_SELECT, where: { id } });
   }

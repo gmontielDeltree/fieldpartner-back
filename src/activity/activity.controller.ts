@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { IdempotencyKey } from '../common/idempotency/idempotency';
 import { Request } from 'express';
 import { Caller, RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -109,8 +110,13 @@ export class ActivityController {
    */
   @Post(':id/execute')
   @HttpCode(HttpStatus.OK)
-  execute(@Param('id') id: string, @Body() dto: ExecuteActivityDto, @Req() req: CallerRequest) {
-    return this.service.execute(id, dto, req.caller);
+  execute(
+    @Param('id') id: string,
+    @Body() dto: ExecuteActivityDto,
+    @Req() req: CallerRequest,
+    @IdempotencyKey() key?: string,
+  ) {
+    return this.service.execute(id, dto, req.caller, key);
   }
 
   /** Numbers its printed work order once (reprints keep the number). */

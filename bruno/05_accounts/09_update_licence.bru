@@ -1,0 +1,30 @@
+meta {
+  name: Update Licence (renew, seats, suspend)
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/accounts/{{accountId}}/licence
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "endDate": "2027-12-31",
+    "activeUsersAllowed": 5,
+    "status": "ACTIVE"
+  }
+}
+
+docs {
+  GENERAL_ADMIN, backoffice. Sin licenceId: la licencia ACTIVE de la cuenta (si no, la más nueva).
+  - endDate posterior a hoy y a startDate (400 LICENCE_END_DATE_INVALID). Renovar una vencida la deja operativa.
+  - activeUsersAllowed no menor a los usuarios ACTIVE (409 LICENCE_SEATS_IN_USE).
+  - status: ACTIVE <-> SUSPENDED, ACTIVE <-> INACTIVE (409 INVALID_LICENCE_STATE_TRANSITION). EXPIRED no se guarda.
+}

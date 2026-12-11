@@ -16,6 +16,7 @@ import { TypeDeviceController } from '../type-device/type-device.controller';
 import { SystemController } from '../system/system.controller';
 import { FeatureModuleController } from '../feature-module/feature-module.controller';
 import { MenuModuleController } from '../menu-module/menu-module.controller';
+import { ZipCodeController } from '../zip-code/zip-code.controller';
 
 // @nestjs/mapped-types ships ESM only and Jest runs CommonJS; the update DTOs are
 // irrelevant to authorization metadata, so a pass-through PartialType is enough.
@@ -40,6 +41,7 @@ const CATALOG_CONTROLLERS = [
   SystemController,
   FeatureModuleController,
   MenuModuleController,
+  ZipCodeController,
 ];
 
 describe.each(CATALOG_CONTROLLERS)('%p authorization', (controller) => {

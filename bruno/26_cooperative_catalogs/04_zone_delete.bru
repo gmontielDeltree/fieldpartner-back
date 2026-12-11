@@ -1,0 +1,15 @@
+meta {
+  name: Delete Cooperative Zone
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/cooperative-zones/{{cooperativeZoneId}}
+  body: none
+  auth: none
+}
+
+docs {
+  En uso por una licencia asignada → 409 RECORD_IN_USE.
+}

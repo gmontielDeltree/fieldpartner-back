@@ -1,6 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Caller } from '../auth/roles.guard';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { CorporateContractRepository } from './corporate-contract.repository';
 import { CorporateContractBusiness } from './businessLogic/corporate-contract.business';
@@ -45,14 +45,12 @@ export class CorporateContractService {
 
   async remove(id: string, caller: Caller): Promise<CorporateContractDto> {
     await this.findOne(id, caller);
-    try {
-      return toCorporateContractDto(await this.repository.remove(id));
-    } catch (error) {
-      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use".
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException(`Corporate contract ${id} is used by other records`);
-      }
-      throw error;
-    }
+    // Still referenced (FK RESTRICT): 409 RECORD_IN_USE instead of the filter's generic answer.
+    return toCorporateContractDto(
+      await deleteUnlessInUse(
+        () => this.repository.remove(id),
+        'No se puede borrar el contrato societario: lo usan otros registros de la cuenta',
+      ),
+    );
   }
 }

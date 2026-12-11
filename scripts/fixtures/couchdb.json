@@ -1,0 +1,1400 @@
+{
+ "licences": [
+  {
+   "_id": "l1",
+   "id": "LIC-STD",
+   "description": "Licencia estándar",
+   "licenceType": "Licencia",
+   "systemType": "STANDARD",
+   "maximumUnitAllowed": "5",
+   "allowedUsersCount": 2
+  }
+ ],
+ "accounts": [
+  {
+   "_id": "acc-doc-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "denomination": "Estancia La Esperanza SA",
+   "country": "AR",
+   "currency": "ARS",
+   "category": "A",
+   "licenceType": "Licencia",
+   "licence": "LIC-STD",
+   "amountLicencesAllowed": 5,
+   "startDateLicence": "2026-01-01",
+   "endDateLicence": "2027-12-31",
+   "status": "Activa",
+   "licenceNumber": "LN-1"
+  },
+  {
+   "_id": "acc-doc-2",
+   "accountId": "bbbbbbbb-0000-4000-8000-000000000002",
+   "denomination": "Licenciador Sur",
+   "country": "BR",
+   "currency": "BRL",
+   "category": "Productores Agropecuarios - Empresas",
+   "licenceType": "Campo",
+   "licence": "NO-EXISTE",
+   "startDateLicence": "2025-01-01",
+   "endDateLicence": "2025-12-31",
+   "status": "Inactiva"
+  }
+ ],
+ "licences-use": [
+  {
+   "_id": "lu1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "licenceId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "startDateLicence": "2026-01-01",
+   "endDateLicence": "2027-12-31",
+   "status": "Activa",
+   "amountLicencesAllowed": 5
+  },
+  {
+   "_id": "lu2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "licenceId": "aaaaaaaa-0000-4000-8000-000000000001L00050001",
+   "assignedAdminId": "cog-x",
+   "status": "Active"
+  }
+ ],
+ "licence-users": [
+  {
+   "_id": "u1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "licenceId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "cognitoId": "cog-1",
+   "email": "admin@esperanza.com",
+   "username": "Admin",
+   "rol": "ADM",
+   "isAdmin": true,
+   "state": "Active",
+   "language": "es",
+   "currency": "ARS"
+  },
+  {
+   "_id": "u2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "licenceId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "cognitoId": "cog-2",
+   "email": "Peon@Esperanza.com",
+   "username": "peon",
+   "rol": "USER",
+   "isAdmin": false,
+   "state": "Inactive",
+   "language": "es"
+  },
+  {
+   "_id": "u3",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "licenceId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "cognitoId": "cog-3",
+   "email": "tres@esperanza.com",
+   "username": "tres",
+   "rol": "USER",
+   "state": "Active",
+   "language": "es"
+  },
+  {
+   "_id": "u4",
+   "accountId": "bbbbbbbb-0000-4000-8000-000000000002",
+   "licenceId": "bbbbbbbb-0000-4000-8000-000000000002",
+   "cognitoId": "cog-3",
+   "email": "tres@esperanza.com",
+   "username": "tres",
+   "rol": "USER",
+   "state": "Inactive"
+  },
+  {
+   "_id": "u5",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "email": "sincognito@esperanza.com",
+   "rol": "USER",
+   "state": "Active"
+  }
+ ],
+ "licence-admin-users": [
+  {
+   "_id": "la1",
+   "accountId": "bbbbbbbb-0000-4000-8000-000000000002",
+   "cognitoId": "cog-9",
+   "email": "lic@sur.com.br",
+   "username": "lic",
+   "state": "Active",
+   "language": "BR"
+  }
+ ],
+ "campaigns": [
+  {
+   "_id": "campaign:01",
+   "campaignId": "campaign:01",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "name": "Camp 24-25",
+   "state": "closed",
+   "zafra": [
+    "gruesa_verano"
+   ],
+   "startDate": "2024-07-01",
+   "endDate": "2025-06-30"
+  },
+  {
+   "_id": "campaign:02",
+   "campaignId": "2526",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "name": "Camp 25-26",
+   "state": "Active",
+   "zafra": [
+    "Gruesa Verano",
+    "fina_invierno"
+   ],
+   "startDate": "2025-07-01",
+   "endDate": "2026-06-30",
+   "lotBranchId": "lot-branch:c2",
+   "lotBranchMode": "independent",
+   "zoneId": "Norte"
+  }
+ ],
+ "zones": [
+  {
+   "_id": "z1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "zone": "Norte",
+   "description": "Zona norte"
+  }
+ ],
+ "crops": [
+  {
+   "_id": "crop-c-soja",
+   "descriptionES": "Soja",
+   "crop": "soja"
+  },
+  {
+   "_id": "crop-c-maiz",
+   "descriptionES": "Maiz",
+   "crop": "maiz"
+  }
+ ],
+ "categories": [
+  {
+   "_id": "cat-1",
+   "idCategory": "CONTRACTOR",
+   "description": "Contratista"
+  },
+  {
+   "_id": "cat-9",
+   "idCategory": "PROVEEDOR",
+   "description": "Proveedor"
+  }
+ ],
+ "deposits": [
+  {
+   "_id": "dep-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "description": "Galpón",
+   "owner": "Propio",
+   "deposit": true,
+   "locations": [
+    "General",
+    "General",
+    "Fondo"
+   ],
+   "geolocation": {
+    "lat": -34.5,
+    "lng": -60.1
+   },
+   "status": "Activo",
+   "country": "AR"
+  },
+  {
+   "_id": "dep-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "description": "Silo bolsa",
+   "owner": "Propio",
+   "geolocation": {
+    "lat": 0,
+    "lng": 0
+   },
+   "locations": []
+  }
+ ],
+ "supplies": [
+  {
+   "_id": "ins-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "countryId": "AR",
+   "type": "Fitosanitarios",
+   "name": "Glifosato",
+   "unitMeasurement": "Litros",
+   "recommendedDose": "2,5",
+   "isDefault": false,
+   "labors": [
+    "Aplicacion"
+   ]
+  },
+  {
+   "_id": "ins-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "countryId": "AR",
+   "type": "Semillas",
+   "name": "Soja DM 46",
+   "unitMeasurement": "KILOGRAMO",
+   "cropId": "crop-c-soja",
+   "isDefault": false
+  },
+  {
+   "_id": "ins-p1",
+   "isDefault": true,
+   "countryId": "AR",
+   "type": "Fertilizantes",
+   "name": "Urea",
+   "unitMeasurement": "Kilogramo"
+  },
+  {
+   "_id": "ins-x",
+   "type": "Varios",
+   "name": "Huérfano"
+  }
+ ],
+ "social-entities": [
+  {
+   "_id": "ent-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "tipoEntidad": "juridica",
+   "razonSocial": "Agro Servicios SRL",
+   "cuit": "30-11111111-1",
+   "categorias": [
+    "cat-1",
+    "cat-9"
+   ],
+   "pais": "AR"
+  },
+  {
+   "_id": "ent-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "tipoEntidad": "fisica",
+   "nombreCompleto": "Ing. Pérez",
+   "documento": "20123456",
+   "categorias": [
+    "Ingeniero Agronomo"
+   ]
+  },
+  {
+   "_id": "ent-3",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "tipoEntidad": "juridica",
+   "razonSocial": "Agro Servicios (repetido)",
+   "cuit": "30-11111111-1"
+  }
+ ],
+ "labors-services": [
+  {
+   "_id": "srv-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "service": "Pulverización",
+   "description": "Terrestre"
+  }
+ ],
+ "vehicles": [
+  {
+   "_id": "veh-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "vehicleType": "Tractor",
+   "make": "John Deere",
+   "model": "6110",
+   "patent": "aa 111 bb",
+   "tara": "4.500",
+   "fuelType": "Diesel",
+   "technialSpecifications": [
+    {
+     "name": "HP",
+     "description": "110"
+    }
+   ],
+   "maintenances": [
+    {
+     "id": "m1",
+     "fechaCreado": "2026-05-01",
+     "kilometros": "1200",
+     "descripcion": "Service",
+     "realizado": true
+    }
+   ],
+   "photoVehicle": {
+    "originalName": "t.jpg",
+    "uniqueName": "photo_1.jpg"
+   }
+  },
+  {
+   "_id": "veh-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "vehicleType": "tractor",
+   "patent": "AA111BB",
+   "make": "Repetido"
+  }
+ ],
+ "costs-expenses": [
+  {
+   "_id": "cost-1",
+   "costCode": "C01",
+   "costCenter": "Campo",
+   "description": "Gasoil"
+  },
+  {
+   "_id": "cost-2",
+   "costCode": "C01",
+   "costCenter": "Campo",
+   "description": "Repetido"
+  }
+ ],
+ "origins-destinations": [
+  {
+   "_id": "od-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "name": "Puerto Rosario",
+   "geolocation": {
+    "lat": -32.9,
+    "lng": -60.6
+   },
+   "procedencia": false,
+   "destino": true
+  }
+ ],
+ "companies": [
+  {
+   "_id": "co-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "companyId": "k1",
+   "name": "Admin",
+   "fantasyName": "La Esperanza",
+   "socialReason": "Estancia La Esperanza SA",
+   "trybutaryCode": "CUIT",
+   "companyLogo": "company-logo-x.png"
+  },
+  {
+   "_id": "co-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "companyId": "k2",
+   "fantasyName": "Esperanza Agro",
+   "socialReason": "Esperanza Agro SRL",
+   "trybutaryCode": "30-71234567-8",
+   "companyLogo": {
+    "originalName": "l.png",
+    "uniqueName": "logo_2.png"
+   }
+  }
+ ],
+ "corporate-contract": [
+  {
+   "_id": "cc-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "idContract": "SOC-1",
+   "description": "Sociedad de hecho",
+   "status": "Activo",
+   "campaignId": "2526"
+  },
+  {
+   "_id": "cc-2",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "idContract": "SOC-2",
+   "description": "Pasada de 100",
+   "status": "Inactivo"
+  }
+ ],
+ "companies-by-contract": [
+  {
+   "_id": "r1",
+   "contractId": "SOC-1",
+   "companyId": "k1",
+   "percentageOfParticipation": 60
+  },
+  {
+   "_id": "r2",
+   "contractId": "SOC-1",
+   "companyId": "k2",
+   "percentageOfParticipation": "40"
+  },
+  {
+   "_id": "r3",
+   "contractId": "SOC-2",
+   "companyId": "k1",
+   "percentageOfParticipation": 80
+  },
+  {
+   "_id": "r4",
+   "contractId": "SOC-2",
+   "companyId": "k2",
+   "percentageOfParticipation": 30
+  }
+ ],
+ "productive-units": [
+  {
+   "_id": "pu-1",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "idProductiveUnit": "pu-key",
+   "units": "Norte",
+   "description": "Campos del norte"
+  }
+ ],
+ "fields-by-product-unit": [
+  {
+   "_id": "fpu-1",
+   "productiveUnitId": "pu-key",
+   "fieldId": "f1-uuid",
+   "hectares": 120
+  },
+  {
+   "_id": "fpu-2",
+   "productiveUnitId": "pu-key",
+   "fieldId": "no-existe"
+  }
+ ],
+ "fields": [
+  {
+   "_id": "campos_f1",
+   "nombre": "La Esperanza",
+   "uuid": "f1-uuid",
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "countryId": "AR",
+   "campo_geojson": {
+    "type": "Feature",
+    "properties": {},
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -60,
+        -34
+       ],
+       [
+        -59.98,
+        -34
+       ],
+       [
+        -59.98,
+        -33.98
+       ],
+       [
+        -60,
+        -33.98
+       ],
+       [
+        -60,
+        -34
+       ]
+      ]
+     ]
+    }
+   },
+   "lotes": [
+    {
+     "type": "Feature",
+     "id": "lot-1",
+     "properties": {
+      "nombre": "Lote 1",
+      "uuid": "lot-1-uuid",
+      "campo_parent_id": "campos_f1",
+      "hectareas": 99
+     },
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -60,
+         -34
+        ],
+        [
+         -59.99,
+         -34
+        ],
+        [
+         -59.99,
+         -33.98
+        ],
+        [
+         -60,
+         -33.98
+        ],
+        [
+         -60,
+         -34
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "type": "Feature",
+     "id": "lot-2",
+     "properties": {
+      "nombre": "Lote 2",
+      "uuid": "lot-2-uuid",
+      "campo_parent_id": "campos_f1",
+      "hectareas": 99
+     },
+     "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         -59.99,
+         -34
+        ],
+        [
+         -59.98,
+         -34
+        ],
+        [
+         -59.98,
+         -33.98
+        ],
+        [
+         -59.99,
+         -33.98
+        ],
+        [
+         -59.99,
+         -34
+        ]
+       ]
+      ]
+     }
+    }
+   ],
+   "lotBranches": {
+    "lot-branch:c2": [
+     {
+      "type": "Feature",
+      "id": "lot-1",
+      "properties": {
+       "nombre": "Lote 1",
+       "uuid": "lot-1-uuid",
+       "campo_parent_id": "campos_f1",
+       "hectareas": 99
+      },
+      "geometry": {
+       "type": "Polygon",
+       "coordinates": [
+        [
+         [
+          -60,
+          -34
+         ],
+         [
+          -59.99,
+          -34
+         ],
+         [
+          -59.99,
+          -33.98
+         ],
+         [
+          -60,
+          -33.98
+         ],
+         [
+          -60,
+          -34
+         ]
+        ]
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "id": "lot-2",
+      "properties": {
+       "nombre": "Lote 2",
+       "uuid": "lot-2-uuid",
+       "campo_parent_id": "campos_f1",
+       "hectareas": 99
+      },
+      "geometry": {
+       "type": "Polygon",
+       "coordinates": [
+        [
+         [
+          -59.99,
+          -34
+         ],
+         [
+          -59.98,
+          -34
+         ],
+         [
+          -59.98,
+          -33.98
+         ],
+         [
+          -59.99,
+          -33.98
+         ],
+         [
+          -59.99,
+          -34
+         ]
+        ]
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "_id": "ciclo:campaign:02:lot-1:01",
+   "campanaId": "campaign:02",
+   "loteId": "lot-1",
+   "campoId": "",
+   "cultivoId": "crop-c-soja",
+   "zafra": "Gruesa Verano",
+   "fechaInicio": "2025-10-01T00:00:00-03:00",
+   "fechaFin": "2026-04-30T00:00:00-03:00",
+   "actividadesIds": [
+    "planactividad:p1",
+    "planactividad:p2"
+   ],
+   "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+   "rindeHistorico": 35,
+   "cotizFutCer": "300000",
+   "monedaAlterId": "USD",
+   "cotizMonAlt": 1200,
+   "operacMonAlt": "multiplicar",
+   "valorizada": true,
+   "valorizacionInsumos": {
+    "ins-1": 12,
+    "ins-2": "0,8"
+   },
+   "valorizacionServicios": {
+    "default-labor": 5,
+    "srv-1": "15"
+   }
+  },
+  {
+   "_id": "ciclo:campaign:02:lot-1:02",
+   "campanaId": "campaign:02",
+   "loteId": "lot-1",
+   "cultivoId": "crop-c-maiz",
+   "zafra": "gruesa_verano",
+   "fechaInicio": "2026-01-01",
+   "fechaFin": "2026-02-01"
+  },
+  {
+   "_id": "planactividad:p1",
+   "tipo": "siembra",
+   "fecha": "2025-11-01T00:00:00.000Z",
+   "area": "20",
+   "cicloId": "ciclo:campaign:02:lot-1:01",
+   "campanaId": "campaign:02",
+   "loteId": "lot-1",
+   "ejecutada": false,
+   "insumosLineasIds": [
+    "planlinsumo:l1"
+   ],
+   "laboresLineasIds": [
+    "planlabor:s1"
+   ],
+   "accountId": "ffdfs",
+   "densidadObjetivo": "300000",
+   "peso1000": "180",
+   "tipoSiembra": "Siembra Directa"
+  },
+  {
+   "_id": "planlinsumo:l1",
+   "insumoId": "ins-2",
+   "dosis": 80,
+   "totalCantidad": 1600,
+   "hectareas": 20,
+   "precioUnitario": 0,
+   "actividadId": "planactividad:p1"
+  },
+  {
+   "_id": "planlabor:s1",
+   "laborId": "default-labor",
+   "laborNombre": "Siembra directa",
+   "totalCosto": 0,
+   "costoPorHectarea": 0,
+   "actividadId": "planactividad:p1"
+  },
+  {
+   "_id": "planactividad:p2",
+   "tipo": "aplicacion",
+   "fecha": "2025-12-01",
+   "area": 20,
+   "cicloId": "ciclo:campaign:02:lot-1:01",
+   "campanaId": "campaign:02",
+   "loteId": "lot-1",
+   "ejecutada": true,
+   "ejecucionId": "actividad:2025-12-01:u-apl"
+  },
+  {
+   "_id": "actividad:2025-12-01:u-apl",
+   "uuid": "u-apl",
+   "tipo": "aplicacion",
+   "estado": "completada",
+   "lote_uuid": "lot-1",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2025-12-01T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   },
+   "sourcePlanActividadId": "planactividad:p2"
+  },
+  {
+   "_id": "ejecucion:2025-12-01:aaaaaa",
+   "actividad_uuid": "u-apl",
+   "estado": "completada",
+   "uuid": "aaaaaa",
+   "detalles": {
+    "fecha_ejecucion": "2025-12-02T15:00:00.000Z",
+    "hectareas": "20",
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "vehiculos": [
+     {
+      "vehiculoId": "veh-1",
+      "horas": "3,5"
+     }
+    ],
+    "servicios": []
+   }
+  },
+  {
+   "_id": "actividad:2026-01-10:u-old",
+   "uuid": "u-old",
+   "tipo": "aplicacion",
+   "estado": "pendiente",
+   "lote_uuid": "lot-2",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-01-10T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "insumo": {
+       "_id": "ins-1"
+      },
+      "dosis": 1,
+      "hectareas": 10
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "ejecucion:2026-01-10:bbbbbb",
+   "actividad_uuid": "u-old",
+   "estado": "completada",
+   "uuid": "bbbbbb",
+   "detalles": {
+    "fecha_ejecucion": "2026-01-11T10:00:00.000Z",
+    "hectareas": "20",
+    "dosis": [
+     {
+      "insumo": {
+       "_id": "ins-1"
+      },
+      "dosis": 1,
+      "hectareas": 10
+     }
+    ],
+    "vehiculos": [
+     {
+      "vehiculoId": "veh-1",
+      "horas": "3,5"
+     }
+    ],
+    "servicios": []
+   }
+  },
+  {
+   "_id": "ejecucion:2026-01-10:cccccc",
+   "actividad_uuid": "u-old",
+   "estado": "completada",
+   "uuid": "cccccc",
+   "detalles": {
+    "fecha_ejecucion": "2026-01-12T10:00:00.000Z",
+    "hectareas": "20",
+    "dosis": [
+     {
+      "insumo": {
+       "_id": "ins-1"
+      },
+      "dosis": 1.2,
+      "hectareas": 10,
+      "deposito": {
+       "_id": "dep-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "vehiculoId": "veh-1",
+      "horas": "3,5"
+     }
+    ],
+    "servicios": []
+   }
+  },
+  {
+   "_id": "actividad:2026-02-01:u-comp",
+   "uuid": "u-comp",
+   "tipo": "aplicacion",
+   "estado": "completada",
+   "lote_uuid": "lot-2",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-02-01T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "actividad:2026-02-20:u-inplace",
+   "uuid": "u-inplace",
+   "tipo": "preparado",
+   "estado": "completada",
+   "lote_uuid": "lot-2",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-02-20T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ],
+    "fecha_ejecucion": "2026-02-21"
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "actividad:2026-03-01:u-cos",
+   "uuid": "u-cos",
+   "tipo": "cosecha",
+   "estado": "completada",
+   "lote_uuid": "lot-1",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-03-01T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "ejecucion:2026-03-01T10:00:00Z:u-cos",
+   "actividad_uuid": "u-cos",
+   "estado": "completada",
+   "uuid": ":u-cos",
+   "detalles": {
+    "fecha_ejecucion": "2026-03-02T10:00:00.000Z",
+    "hectareas": "20",
+    "dosis": [],
+    "vehiculos": [
+     {
+      "vehiculoId": "veh-1",
+      "horas": "3,5"
+     }
+    ],
+    "servicios": [],
+    "rinde_obtenido": "3.2",
+    "deposito": {
+     "_id": "dep-1"
+    }
+   }
+  },
+  {
+   "_id": "actividad:2026-03-15:u-cos2",
+   "uuid": "u-cos2",
+   "tipo": "harvesting",
+   "estado": "pendiente",
+   "lote_uuid": "lot-1",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-03-15T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "actividad:2026-01-05:u-nota",
+   "uuid": "u-nota",
+   "tipo": "nota",
+   "estado": "pendiente",
+   "lote_uuid": "lot-1",
+   "campaña": {
+    "_id": "campaign:02",
+    "campaignId": "2526",
+    "name": "Camp 25-26",
+    "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "zafra": [
+     "gruesa_verano"
+    ]
+   },
+   "zafra": "gruesa_verano",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2026-01-05T03:00:00.000Z",
+    "hectareas": 20,
+    "zafra": "gruesa_verano",
+    "cultivo": {
+     "_id": "crop-c-soja",
+     "descriptionES": "Soja"
+    },
+    "contratista": {
+     "_id": "ent-1",
+     "razonSocial": "Agro Servicios"
+    },
+    "dosis": [
+     {
+      "uuid": "d1",
+      "insumo": {
+       "_id": "ins-1",
+       "name": "Glifosato",
+       "unitMeasurement": "Litros"
+      },
+      "dosificacion": "2",
+      "total": "40",
+      "hectareas": 20,
+      "deposito": {
+       "_id": "dep-1",
+       "description": "Galpón"
+      },
+      "ubicacion": "General",
+      "nro_lote": ""
+     }
+    ],
+    "servicios": [
+     {
+      "servicio": {
+       "_id": "srv-1",
+       "service": "Pulverización"
+      },
+      "unidades": 20,
+      "contratista": {
+       "_id": "ent-1"
+      }
+     }
+    ],
+    "vehiculos": [
+     {
+      "uuid": "v",
+      "vehiculoId": "veh-1",
+      "marca": "Deere"
+     }
+    ]
+   },
+   "condiciones": {
+    "temperatura_min": 10,
+    "temperatura_max": "28",
+    "humedad_min": "",
+    "humedad_max": 80,
+    "velocidad_min": 0,
+    "velocidad_max": 15
+   }
+  },
+  {
+   "_id": "actividad:20231127:u-lit",
+   "uuid": "u-lit",
+   "tipo": "sowing",
+   "estado": 0,
+   "lote_uuid": "lot-1-uuid",
+   "campanaId": "Camp 24-25",
+   "detalles": {
+    "fecha_ejecucion_tentativa": "2023-11-27",
+    "hectareas": "15",
+    "cultivo": "crop-c-maiz",
+    "dosis": [
+     {
+      "insumo": {
+       "_id": "ins-p1",
+       "marca_comercial": "Urea"
+      },
+      "dosis": "100"
+     }
+    ],
+    "servicios": [],
+    "tipo_siembra": "Sin Especificar",
+    "peso_1000": "300"
+   }
+  },
+  {
+   "_id": "ejecucion:2026-05-01:ghost",
+   "actividad_uuid": "ghost",
+   "detalles": {
+    "fecha_ejecucion": "2026-05-01"
+   }
+  }
+ ]
+}
