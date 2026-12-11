@@ -4,6 +4,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
+import { configureApiPrefix } from './common/http/api-prefix';
+import { corsOrigins } from './common/http/cors-origins';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -23,24 +25,15 @@ async function bootstrap() {
     app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
   }
 
-  // Optional path prefix (e.g. API_PREFIX=api) for a proxy that publishes the back under a
-  // path and does not strip it. Unset → routes at the root, as in local dev.
-  const apiPrefix = process.env.API_PREFIX?.trim().replace(/^\/+|\/+$/g, '');
-  if (apiPrefix) app.setGlobalPrefix(apiPrefix);
+  // The deploy proxy publishes the back under /api/ and may or may not strip it: every route
+  // answers at /api/<route> and at /<route>. API_PREFIX adds another path prefix (common/http).
+  configureApiPrefix(app);
 
   // CORS — explicit allow-list of origins; never reflect arbitrary origins with credentials.
   // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers
-  // (front and backoffice on 5173-5175, license-manager on 8081).
-  const corsOrigins = (
-    process.env.CORS_ORIGINS ??
-    'http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:8081'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
+  // (front and backoffice on 5173-5175, license-manager on 8081) and the QTS domains.
   app.enableCors({
-    origin: corsOrigins,
+    origin: corsOrigins(),
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     // Idempotency-Key: optional on the POSTs with stock effect or a number (common/idempotency).

@@ -4,9 +4,19 @@ El back se despliega como imagen Docker en la infraestructura de QTSAGRO-BR. Cad
 `develop`, `test` o `main` del repo en Gitea dispara `.gitea/workflows/desplegar.yml`, que le
 pide el despliegue al repo `qtsagrobr/despliegue` (ambientes develop / test / prod).
 
+El proxy publica app, backoffice y licenciador en un mismo dominio por ambiente
+(`https://developbr.qtsagro.net`, `https://testbr.qtsagro.net`, `https://fieldpartner.qtsagro.net`)
+y el back en ese mismo dominio bajo `/api/`.
+
+- **Prefijo `/api`:** no hace falta saber si el proxy lo recorta o lo deja pasar. El back saca un
+  `/api` inicial antes de rutear (`src/common/http/api-prefix.ts`), así que cada ruta responde
+  igual en `/api/<ruta>` y en `/<ruta>` (`/api/health` y `/health`) sin configurar nada. Ninguna
+  ruta del back empieza con `/api`.
+- **CORS:** con los fronts y el back en el mismo dominio el navegador no lo necesita; igual, el
+  valor por defecto ya incluye los tres dominios (ver `CORS_ORIGINS`).
+
 > **Pendiente con infraestructura:** su guía lista tres repos (app, licenciador, backoffice) y no
-> menciona el back. Falta definir en qué repo de Gitea vive, bajo qué ruta o dominio lo publica
-> el proxy y si ese proxy recorta el prefijo (ver `API_PREFIX`).
+> menciona el back. Falta definir en qué repo de Gitea vive.
 
 ## Imagen
 
@@ -18,8 +28,9 @@ docker run --rm -p 3000:3000 --env-file <archivo-con-las-variables> fieldpartner
 - Multi-etapa sobre `node:22-bookworm-slim`: `npm ci`, `prisma generate`, `nest build`; la
   imagen final lleva solo las dependencias de producción, el cliente y el CLI de Prisma
   (para migrar), `dist/` y `prisma/`. Corre como usuario `node` (no root), con `tini`.
-- Escucha en el **3000** (`PORT`). `GET /health` es público: 200 `{"status":"ok","database":"up"}`
-  o 503 si la base no responde. La imagen trae un `HEALTHCHECK` que lo usa.
+- Escucha en el **3000** (`PORT`). `GET /health` (o `/api/health`) es público: 200
+  `{"status":"ok","database":"up"}` o 503 si la base no responde. La imagen trae un `HEALTHCHECK`
+  que lo usa.
 - Ningún `.env` entra en la imagen (`.dockerignore`): todo llega por variables de entorno.
 
 ## Variables
@@ -37,10 +48,10 @@ docker run --rm -p 3000:3000 --env-file <archivo-con-las-variables> fieldpartner
 | `AWS_REGION`, `AWS_COGNITO_USER_POOL_ID`, `AWS_COGNITO_CLIENT_ID` | sí | user pool de Cognito |
 | `AWS_ACCESSKEYID`, `AWS_SECRETACCESSKEY` | sí | credenciales IAM para la API de administración de Cognito |
 | `AWS_COGNITO_CLIENT_ID_FIELDPARTNER_FRONT`, `_LICENCE_FRONT`, `_BACKOFFICE` | no | un app client por front (canal firmado, ver `CLAUDE.md` § 2.7) |
-| `CORS_ORIGINS` | sí | orígenes permitidos, separados por coma. Con las tres apps en el mismo dominio alcanza uno: `https://developbr.qtsagro.net` / `https://testbr.qtsagro.net` / `https://fieldpartner.qtsagro.net` |
+| `CORS_ORIGINS` | no | orígenes permitidos, separados por coma; si viene, **reemplaza** al valor por defecto. Por defecto (`src/common/http/cors-origins.ts`): `https://developbr.qtsagro.net`, `https://testbr.qtsagro.net`, `https://fieldpartner.qtsagro.net` y los `http://localhost` de desarrollo (5173, 5174, 5175 y 8081). Para dejar solo el dominio del ambiente, cargarla con ese único origen |
 | `PORT` | no (3000) | puerto interno |
 | `TRUST_PROXY` | no (1 en la imagen) | proxies delante; sin esto el límite de 100 pedidos/min por IP contaría a todos los usuarios como la IP del proxy |
-| `API_PREFIX` | no | p. ej. `api` si el proxy publica el back bajo `/api/` **sin** recortar el prefijo |
+| `API_PREFIX` | no | **no hace falta para `/api`** (ya responde con y sin él). Solo si el proxy publica el back bajo otra ruta sin recortarla: `API_PREFIX=back` deja las rutas en `/back/<ruta>` (y `/api/back/<ruta>`) |
 | `RUN_MIGRATIONS` | no (`true`) | `false` para no migrar al arrancar |
 | `MIGRATE_ATTEMPTS` | no (10) | reintentos de la migración (cada 5 s) |
 
