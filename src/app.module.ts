@@ -41,6 +41,8 @@ import { CampaignExpenseModule } from './campaign-expense/campaign-expense.modul
 import { ActivityModule } from './activity/activity.module';
 import { FieldNoteModule } from './field-note/field-note.module';
 import { SoilAnalysisModule } from './soil-analysis/soil-analysis.module';
+import { CooperativeCatalogModule } from './cooperative-catalog/cooperative-catalog.module';
+import { LicenceAssignmentModule } from './licence-assignment/licence-assignment.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
@@ -50,7 +52,6 @@ import { UsersModule } from './users/users.module';
 import { HealthModule } from './health/health.module';
 import { ZipCodeModule } from './zip-code/zip-code.module';
 import { LicenceSeatModule } from './licence-seat/licence-seat.module';
-import { CooperativeCategoryModule } from './cooperative-category/cooperative-category.module';
 
 @Module({
   imports: [
@@ -98,6 +99,8 @@ import { CooperativeCategoryModule } from './cooperative-category/cooperative-ca
     ActivityModule,
     FieldNoteModule,
     SoilAnalysisModule,
+    CooperativeCatalogModule,
+    LicenceAssignmentModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,
@@ -107,7 +110,6 @@ import { CooperativeCategoryModule } from './cooperative-category/cooperative-ca
     HealthModule,
     ZipCodeModule,
     LicenceSeatModule,
-    CooperativeCategoryModule,
   ],
   providers: [
     // Rate limiting runs first, before authentication, so floods on public

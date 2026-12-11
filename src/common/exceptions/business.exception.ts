@@ -26,6 +26,23 @@ export enum BusinessErrorCode {
   INVALID_ACCOUNT_STATE_TRANSITION = 'INVALID_ACCOUNT_STATE_TRANSITION',
   /** The account is CANCELLED (terminal): its licence can no longer change. */
   ACCOUNT_CANCELLED          = 'ACCOUNT_CANCELLED',
+  /** KAN-74/60: the operation is only for a cooperative (Cat B/C account, the licensor). */
+  ACCOUNT_NOT_COOPERATIVE    = 'ACCOUNT_NOT_COOPERATIVE',
+
+  // ── Licence assignments (KAN-60) ──────────────────────────────────────────
+  /** The seat number is outside 1…amountLicencesAllowed of the cooperative's licence. */
+  SEAT_OUT_OF_RANGE          = 'SEAT_OUT_OF_RANGE',
+  /** The seat already has a producer: release it first. */
+  SEAT_ALREADY_ASSIGNED      = 'SEAT_ALREADY_ASSIGNED',
+  /** Editing or releasing a seat with no producer. */
+  SEAT_NOT_ASSIGNED          = 'SEAT_NOT_ASSIGNED',
+  /** The cooperative has no active licence to assign seats from. */
+  LICENCE_NOT_ACTIVE         = 'LICENCE_NOT_ACTIVE',
+  /**
+   * V3/V5: the hectares would exceed the maximum (the cooperative's licensable hectares, or the
+   * producer's allowed hectares). `details`: { maxHectares, usedHectares, requestedHectares }.
+   */
+  HECTARE_LIMIT_EXCEEDED     = 'HECTARE_LIMIT_EXCEEDED',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',

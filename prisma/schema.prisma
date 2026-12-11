@@ -50,6 +50,12 @@ enum AccountStatus {
   CANCELLED
 }
 
+/// A seat of a cooperative's licence (KAN-60): ASSIGNED to a producer, or RELEASED (history).
+enum LicenceAssignmentStatus {
+  ASSIGNED
+  RELEASED
+}
+
 enum LicenceStatus {
   ACTIVE
   INACTIVE
@@ -475,8 +481,14 @@ model Account {
   fieldNotes            FieldNote[]
   soilAnalyses          SoilAnalysis[]
   licenceSeats          LicenceSeat[]
-  cooperativeCategories CooperativeCategory[]
   idempotencyKeys       IdempotencyKey[]
+
+  // Cat B/C (licenciador): catálogos de la cooperativa (KAN-74) y lugares asignados (KAN-60).
+  cooperativeZones      CooperativeZone[]
+  cooperativeCategories CooperativeCategory[]
+  licensorAssignments   LicenceAssignment[]   @relation("LicensorAssignments")
+  // Cuenta de un productor: la asignación que la creó (KAN-60).
+  licenseeAssignment    LicenceAssignment?    @relation("LicenseeAssignment")
 
   @@map("accounts")
 }
@@ -531,6 +543,9 @@ enum LicenceSeatStatus {
 /// seats numbered 1..N; a seat without a row (or RELEASED) is available. Assigning one stores the
 /// licensee (the cooperative/company that receives it), its zone and category, and creates the
 /// licensee's administrator user. Releasing it deactivates that user and clears the licensee.
+/// Overlaps `LicenceAssignment` (KAN-60, the team's reference: the seat creates the producer's own
+/// Cat A account); kept working until the licenciador front settles on one. Its category is a
+/// `CooperativeCategory` of KAN-74; its zone is still the account's operational `Zone`.
 model LicenceSeat {
   id                    String               @id @default(uuid())
   accountId             String
@@ -566,22 +581,6 @@ model LicenceSeat {
   @@index([zoneId])
   @@index([cooperativeCategoryId])
   @@map("licence_seats")
-}
-
-/// Licensee categories of a Cat B/C account (CouchDB: categ-cooperat). Code unique per account.
-model CooperativeCategory {
-  id          String   @id @default(uuid())
-  accountId   String
-  account     Account  @relation(fields: [accountId], references: [id])
-  code        String
-  description String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  licenceSeats LicenceSeat[]
-
-  @@unique([accountId, code])
-  @@map("cooperative_categories")
 }
 
 model User {
@@ -697,6 +696,90 @@ model CorporateContractCompany {
   @@unique([contractId, companyId])
   @@index([companyId])
   @@map("corporate_contract_companies")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Licensing — Cat B/C cooperatives (KAN-74, KAN-60)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// A zone of a cooperative (Cat B/C account) to classify the producers it licenses (KAN-74).
+/// Not the account's operational `Zone`. `code` is uppercase alphanumeric, up to 6
+/// characters, unique per account and editable (assignments reference the row by id).
+model CooperativeZone {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments LicenceAssignment[]
+
+  @@unique([accountId, code])
+  @@map("cooperative_zones")
+}
+
+/// A category of a cooperative (Cat B/C account) for its producers (KAN-74). Same rules as
+/// `CooperativeZone`.
+model CooperativeCategory {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments  LicenceAssignment[]
+  /// Seats of the local licenciador (`/licence-seats`) that use the category.
+  licenceSeats LicenceSeat[]
+
+  @@unique([accountId, code])
+  @@map("cooperative_categories")
+}
+
+/// A seat of a cooperative's licence assigned to a producer (KAN-60; "LicenciaUso" of spec M103).
+/// The cooperative (Cat B/C, the licensor) has `amountLicencesAllowed` seats in its licence; each
+/// assignment creates the producer's own Cat A account (`licenseeAccountId`), whose users use the
+/// front with their data isolated by account. The licensee data is what the cooperative loads (not
+/// the producer's `Company`). `hectaresAllowed` (MaxUnitVal) is mirrored in the producer
+/// account's `maxHectares`; Σ of the ASSIGNED ones ≤ the cooperative's `maxHectares` (V3).
+/// One ASSIGNED row per seat (partial unique index in the migration); RELEASED rows are history.
+model LicenceAssignment {
+  id                String                  @id @default(uuid())
+  licensorAccountId String
+  licensorAccount   Account                 @relation("LicensorAssignments", fields: [licensorAccountId], references: [id])
+  seatNumber        Int
+  /// `{licence type}{seats NNNN}{seat SSSS}`, e.g. L00030001, fixed when assigned.
+  code              String
+  licenseeAccountId String                  @unique
+  licenseeAccount   Account                 @relation("LicenseeAssignment", fields: [licenseeAccountId], references: [id])
+  zoneId            String
+  zone              CooperativeZone         @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  categoryId        String
+  category          CooperativeCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  hectaresAllowed   Int
+  contact           String
+  email             String
+  fantasyName       String?
+  socialReason      String?
+  tributaryCode     String?
+  phone             String?
+  address           String?
+  locality          String?
+  province          String?
+  zipCode           String?
+  observation       String?
+  status            LicenceAssignmentStatus @default(ASSIGNED)
+  releasedAt        DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([licensorAccountId, status])
+  @@index([zoneId])
+  @@index([categoryId])
+  @@map("licence_assignments")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

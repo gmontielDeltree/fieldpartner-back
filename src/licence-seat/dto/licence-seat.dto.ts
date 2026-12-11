@@ -6,9 +6,11 @@ import {
   Prisma,
   UserState,
 } from '@prisma/client';
-import { COOPERATIVE_CATEGORY_REF_SELECT } from '../../cooperative-category/dto/cooperative-category.dto';
 import { ZONE_REF_SELECT } from '../../zone/dto/zone.dto';
 import { LICENSEE_FIELDS, LicenseeField } from './assign-licence-seat.dto';
+
+/** Compact reference of the seat's category (a cooperative category of KAN-74, `/cooperative-categories`). */
+export const COOPERATIVE_CATEGORY_REF_SELECT = { id: true, code: true, description: true } as const;
 
 /**
  * Prisma `select` of a stored seat. The administrator goes without `cognitoId` nor

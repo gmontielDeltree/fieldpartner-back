@@ -41,6 +41,13 @@ CANCELLED CANCELLED
     
 
 
+        LicenceAssignmentStatus {
+            ASSIGNED ASSIGNED
+RELEASED RELEASED
+        }
+    
+
+
         LicenceStatus {
             ACTIVE ACTIVE
 INACTIVE INACTIVE
@@ -464,15 +471,6 @@ AUDIO AUDIO
     }
   
 
-  "cooperative_categories" {
-    String id "🗝️"
-    String code 
-    String description 
-    DateTime createdAt 
-    DateTime updatedAt 
-    }
-  
-
   "users" {
     String id "🗝️"
     String cognitoId 
@@ -532,6 +530,47 @@ AUDIO AUDIO
     String id "🗝️"
     Decimal participationPercentage 
     String activity "❓"
+    }
+  
+
+  "cooperative_zones" {
+    String id "🗝️"
+    String code 
+    String description 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "cooperative_categories" {
+    String id "🗝️"
+    String code 
+    String description 
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+
+  "licence_assignments" {
+    String id "🗝️"
+    Int seatNumber 
+    String code 
+    Int hectaresAllowed 
+    String contact 
+    String email 
+    String fantasyName "❓"
+    String socialReason "❓"
+    String tributaryCode "❓"
+    String phone "❓"
+    String address "❓"
+    String locality "❓"
+    String province "❓"
+    String zipCode "❓"
+    String observation "❓"
+    LicenceAssignmentStatus status 
+    DateTime releasedAt "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
     }
   
 
@@ -1449,7 +1488,6 @@ AUDIO AUDIO
     "licence_seats" |o--|o "users" : "adminUser"
     "licence_seats" }o--|o "zones" : "zone"
     "licence_seats" }o--|o "cooperative_categories" : "cooperativeCategory"
-    "cooperative_categories" }o--|| "accounts" : "account"
     "users" }o--|| "licences" : "licence"
     "users" |o--|| "UserState" : "enum:state"
     "users" |o--|o "UserRole" : "enum:role"
@@ -1461,6 +1499,13 @@ AUDIO AUDIO
     "corporate_contracts" }o--|o "campaigns" : "campaign"
     "corporate_contract_companies" }o--|| "corporate_contracts" : "contract"
     "corporate_contract_companies" }o--|| "companies" : "company"
+    "cooperative_zones" }o--|| "accounts" : "account"
+    "cooperative_categories" }o--|| "accounts" : "account"
+    "licence_assignments" }o--|| "accounts" : "licensorAccount"
+    "licence_assignments" |o--|| "accounts" : "licenseeAccount"
+    "licence_assignments" }o--|| "cooperative_zones" : "zone"
+    "licence_assignments" }o--|| "cooperative_categories" : "category"
+    "licence_assignments" |o--|| "LicenceAssignmentStatus" : "enum:status"
     "inputs" }o--|o "accounts" : "account"
     "inputs" }o--|o "countries" : "country"
     "inputs" |o--|o "inputs" : "replacement"

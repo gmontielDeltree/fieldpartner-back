@@ -1,11 +1,15 @@
 meta {
   name: List Cooperative Categories
   type: http
-  seq: 2
+  seq: 6
 }
 
 get {
   url: {{baseUrl}}/cooperative-categories
   body: none
   auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
 }
