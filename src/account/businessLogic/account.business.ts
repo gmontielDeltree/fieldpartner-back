@@ -5,6 +5,7 @@ import {
   AccountCategory,
   AccountStatus,
   CurrencyCode,
+  LicenceAssignmentStatus,
   LicenceSeatStatus,
   LicenceStatus,
   Prisma,
@@ -280,7 +281,7 @@ export class AccountBusiness {
       }
       // Licenciador seats (Cat B/C): never below an assigned seat (see assertLicenceAmount).
       if (dto.amountLicencesAllowed !== undefined) {
-        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat(tx, target.id));
+        assertLicenceAmount(dto.amountLicencesAllowed, await this.highestAssignedSeat(tx, accountId, target.id));
       }
       await tx.licence.update({
         where: { id: target.id },
@@ -298,13 +299,26 @@ export class AccountBusiness {
     });
   }
 
-  /** Highest seat number of the licence assigned in the licenciador (`licence_seats`), 0 if none. */
-  private async highestAssignedSeat(tx: Prisma.TransactionClient, licenceId: string): Promise<number> {
-    const { _max } = await tx.licenceSeat.aggregate({
-      where: { licenceId, status: LicenceSeatStatus.ASSIGNED },
-      _max: { seatNumber: true },
-    });
-    return _max.seatNumber ?? 0;
+  /**
+   * Highest seat number assigned in the licenciador, 0 if none: the cooperative's assignments to
+   * producers (`licence_assignments`, KAN-60) and the seats of the licence in `licence_seats`.
+   */
+  private async highestAssignedSeat(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    licenceId: string,
+  ): Promise<number> {
+    const [assignments, seats] = await Promise.all([
+      tx.licenceAssignment.aggregate({
+        where: { licensorAccountId: accountId, status: LicenceAssignmentStatus.ASSIGNED },
+        _max: { seatNumber: true },
+      }),
+      tx.licenceSeat.aggregate({
+        where: { licenceId, status: LicenceSeatStatus.ASSIGNED },
+        _max: { seatNumber: true },
+      }),
+    ]);
+    return Math.max(assignments._max.seatNumber ?? 0, seats._max.seatNumber ?? 0);
   }
 
   async getLimits(accountId: string) {

@@ -139,6 +139,15 @@ export class AuthBusiness {
       );
     }
     this.assertChannelAccess(channel, account.category, user.role);
+    // The licenciador is open to every role of the cooperative (KAN-60), but the administrator of a
+    // seat of `/licence-seats` belongs to a licensee: it must not read the cooperative's seats.
+    if (channel === Channel.LicenceFront && user.licenceSeat) {
+      throw new BusinessException(
+        BusinessErrorCode.ACCOUNT_CHANNEL_NOT_ALLOWED,
+        'Tu cuenta no tiene acceso a esta aplicación',
+        HttpStatus.FORBIDDEN,
+      );
+    }
     if (BLOCKED_USER_STATES.includes(user.state)) {
       throw new BusinessException(
         BusinessErrorCode.USER_INACTIVE,

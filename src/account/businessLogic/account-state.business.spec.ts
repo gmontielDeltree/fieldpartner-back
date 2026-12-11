@@ -44,6 +44,7 @@ describe('AccountBusiness — account status and licence', () => {
       },
       user: { count: jest.fn().mockResolvedValue(2) },
       licenceSeat: { aggregate: jest.fn().mockResolvedValue({ _max: { seatNumber: null } }) },
+      licenceAssignment: { aggregate: jest.fn().mockResolvedValue({ _max: { seatNumber: null } }) },
     };
     const prisma = { $transaction: jest.fn((fn) => fn(tx)) };
     business = new AccountBusiness(prisma as any, {} as any);
@@ -210,6 +211,21 @@ describe('AccountBusiness — account status and licence', () => {
       });
       expect(tx.licence.update).not.toHaveBeenCalled();
       await business.updateLicence('acc-1', { amountLicencesAllowed: 5 });
+      expect(tx.licence.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('licenciador seats: not below the highest seat ASSIGNED to a producer either (licence_assignments, KAN-60)', async () => {
+      tx.licenceAssignment.aggregate.mockResolvedValue({ _max: { seatNumber: 7 } });
+      tx.licenceSeat.aggregate.mockResolvedValue({ _max: { seatNumber: 2 } });
+      expect(await errorOf(business.updateLicence('acc-1', { amountLicencesAllowed: 6 }))).toEqual(
+        expect.objectContaining({ status: 409, code: 'LICENCE_SEATS_IN_USE', details: { highestAssignedSeat: 7, requested: 6 } }),
+      );
+      expect(tx.licenceAssignment.aggregate).toHaveBeenCalledWith({
+        where: { licensorAccountId: 'acc-1', status: 'ASSIGNED' },
+        _max: { seatNumber: true },
+      });
+      expect(tx.licence.update).not.toHaveBeenCalled();
+      await business.updateLicence('acc-1', { amountLicencesAllowed: 7 });
       expect(tx.licence.update).toHaveBeenCalledTimes(1);
     });
 

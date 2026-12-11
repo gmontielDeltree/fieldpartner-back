@@ -32,7 +32,11 @@ interface SeatContext {
  * - Assigning stores the licensee, its zone and category, and creates the licensee's administrator
  *   (Cognito AdminCreateUser with a temporary password + a PENDING user of the licence with every
  *   menu, as the legacy did). The administrator is a USER of the Cat B/C account: it must not
- *   manage the account's seats (the licenciador only lets ADMINs in, see CHANNEL_ALLOWED_ROLES).
+ *   manage nor read the account's seats (the login keeps it out of the licenciador, see
+ *   AuthBusiness.loginUserAllowedIn).
+ * - KAN-60 (`/licence-assignments`, src/licence-assignment) covers the same seats with another
+ *   model (each assignment creates the producer's own Cat A account) and is the team's reference.
+ *   Both are kept working; they do not see each other's seats.
  *   Editing with the same email keeps it; another email deactivates it and creates the new one.
  * - Releasing deactivates the administrator and clears the licensee. The released seat keeps the link
  *   to its former administrator (INACTIVE): assigning the seat again to the same email reactivates

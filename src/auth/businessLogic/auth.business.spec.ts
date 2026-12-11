@@ -32,6 +32,7 @@ describe('AuthBusiness (KAN-66)', () => {
     currency: null,
     licenceId: 'lic-1',
     menuPermissions: [{ menuModuleId: 3 }, { menuModuleId: 7 }],
+    licenceSeat: null,
     ...over,
     licence: {
       status: 'ACTIVE',
@@ -232,8 +233,17 @@ describe('AuthBusiness (KAN-66)', () => {
       expect(repo.recordLogin).toHaveBeenCalledWith('usr-1', { activate: true });
     });
 
-    it('licence_front: rejects a USER of a Cat B/C account (the licensees administrators)', async () => {
+    it('licence_front: lets a USER of a Cat B/C account in (KAN-60: every user of the cooperative reads)', async () => {
       repo.findLoginUser.mockResolvedValue(loginUser({ role: 'USER', account: { category: 'B' } }));
+      const response = await business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront);
+      expect(response.user.role).toBe('USER');
+      expect(repo.recordLogin).toHaveBeenCalled();
+    });
+
+    it('licence_front: rejects the administrator of a seat of /licence-seats (a licensee inside the account)', async () => {
+      repo.findLoginUser.mockResolvedValue(
+        loginUser({ role: 'USER', account: { category: 'B' }, licenceSeat: { id: 'seat-1' } }),
+      );
       expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront))).code).toBe(
         'ACCOUNT_CHANNEL_NOT_ALLOWED',
       );

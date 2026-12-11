@@ -18,6 +18,9 @@ export const LOGIN_USER_SELECT = {
   licenceId:       true,
   // Menus the user may open (KAN-57): the front builds the sidebar from them.
   menuPermissions: { select: { menuModuleId: true }, orderBy: { menuModuleId: 'asc' } },
+  // Set when the user is (or was) the administrator of a seat of `/licence-seats`: a licensee's
+  // user inside the cooperative's account, which must not enter the licenciador.
+  licenceSeat:     { select: { id: true } },
   licence: {
     select: {
       status:             true,
