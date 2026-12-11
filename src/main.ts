@@ -29,10 +29,11 @@ async function bootstrap() {
   if (apiPrefix) app.setGlobalPrefix(apiPrefix);
 
   // CORS — explicit allow-list of origins; never reflect arbitrary origins with credentials.
-  // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers.
+  // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers
+  // (front and backoffice on 5173-5175, license-manager on 8081).
   const corsOrigins = (
     process.env.CORS_ORIGINS ??
-    'http://localhost:5173,http://localhost:5174,http://localhost:5175'
+    'http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:8081'
   )
     .split(',')
     .map((origin) => origin.trim())
