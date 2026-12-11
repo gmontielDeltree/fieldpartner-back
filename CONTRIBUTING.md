@@ -66,13 +66,15 @@ npm run start:dev             # http://localhost:4001
 ## 2. Flujo de trabajo
 
 - Todo trabajo sale de una tarjeta del tablero Jira **KAN**. Si no existe, se crea (antes
-  buscá que no esté).
+  buscá que no esté). Acceso, estados y cómo conectar tu IA: § 5.
 - Una rama por tarjeta desde `main` actualizado: `feat/kan-<n>-<tema>`, `fix/kan-<n>-…` o
   `chore/kan-<n>-…`. Commits con el número de la tarjeta (`feat(kan-80): …`).
 - Antes de cambiar `schema.prisma` o crear una migración, avisá al resto: dos ramas con
   migraciones a la vez se pisan (ver § 3).
-- PR a `main` con revisión de otra persona. CI tiene que estar en verde. Si `main` avanzó,
-  actualizá tu rama (`git merge origin/main` o rebase) antes de mergear.
+- **Nada se pushea directo a `main`** (está protegida, ver § 4). Pusheás tu rama y abrís un PR
+  a `main`. Lo revisa otra persona y se mergea desde GitHub cuando CI está en verde y tiene la
+  aprobación. Si `main` avanzó, actualizá tu rama (`git merge origin/main`) antes de mergear.
+- Después del merge, borrá la rama y bajá `main` (`git switch main && git pull`).
 
 ### Antes de abrir el PR
 
@@ -145,5 +147,75 @@ geometría y el índice parcial de nombres de lote de PostGIS).
 | Build, tests y lint | `npm ci`, `prisma generate`, `npm run build`, `npm run lint:check` (sin `--fix`), `npm test` |
 | Migraciones | las de `main` no se modificaron y las nuevas van al final (`db:check-migrations`), todas corren sobre un Postgres + PostGIS vacío, el resultado coincide con `schema.prisma` (`db:check-drift`) y `seed.sql` corre dos veces sin error |
 
-Para que nadie mergee con CI en rojo, activá en GitHub una regla de protección de `main`
-(Settings → Branches): PR obligatorio, una aprobación y los dos jobs como checks requeridos.
+`main` está protegida en GitHub (Settings → Branches):
+
+- PR obligatorio, con una aprobación de otra persona; si después se pushean commits nuevos, la
+  aprobación se descarta;
+- los dos jobs (`Build, tests y lint` y `Migraciones`) son checks requeridos y la rama tiene que
+  estar al día con `main`;
+- no se permite force push ni borrar `main`.
+
+Así ninguna migración rota ni ningún test en rojo llega a la base de nadie.
+
+## 5. Jira (tablero KAN)
+
+El tablero es el proyecto **KAN** de `https://fieldpartner.atlassian.net`. Lo comparten el back,
+el front, el backoffice y license-manager.
+
+### Acceso
+
+- Cada persona entra con **su propia cuenta de Atlassian**. Un admin del sitio la invita
+  (Administración → Usuarios → Invitar) con acceso a Jira, y queda con permiso en el proyecto KAN.
+- **No se comparten cuentas, contraseñas ni API tokens.** Todo lo que hace tu IA en Jira queda a
+  tu nombre, así se sabe quién movió o comentó cada tarjeta.
+
+### Conectar tu IA
+
+La forma recomendada es el **servidor MCP oficial de Atlassian**. Se autoriza con OAuth desde el
+navegador y no hay que guardar ningún secreto:
+
+- **Claude Code:** `claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp`.
+  Después corré `/mcp` dentro de Claude Code y autorizá con tu cuenta. Desde claude.ai también
+  está el conector de Atlassian.
+- **Otros agentes** (Codex, Cursor, Copilot…): configurá el mismo servidor MCP si el agente
+  soporta MCP remoto con OAuth. Si no, usá un **API token personal**, que se crea en
+  `https://id.atlassian.com/manage-profile/security/api-tokens`. Guardalo en tu entorno o en el
+  gestor de secretos del agente, nunca en el repo. Revocalo si dejás de usarlo.
+
+El cloudId que piden las herramientas es `fieldpartner.atlassian.net`.
+
+### Tarjetas
+
+- **Antes de crear una tarjeta, buscá** por título o tema que no exista otra. Si existe, se
+  trabaja sobre esa.
+- **Tipos:** Epic, Tarea, Historia y Subtarea (su padre es la Tarea).
+- **Epics donde suele caer el trabajo:**
+
+  | Epic | Tema |
+  |---|---|
+  | KAN-63 | fieldparner_frontend sobre fieldpartner-back |
+  | KAN-8 | seguridad del back |
+  | KAN-10 | deuda técnica |
+  | KAN-56 | license-manager sobre fieldpartner-back |
+
+- **Label por proyecto:** `back`, `front`, `backoffice`, `licence-manager`. Si una tarjeta
+  toca dos proyectos, lleva los dos labels.
+- **Decisiones de diseño:** las que se toman en el chat con la IA o entre nosotros se dejan
+  como comentario en la tarjeta. Es la única memoria que comparten todas las IAs.
+
+### Estados
+
+| Estado | Cuándo | Transition id (para agentes) |
+|---|---|---|
+| Por hacer | tarjeta creada, nadie la tomó | 11 |
+| En curso | empezaste: **asignátela** para que no la tome otro | 21 |
+| En revisión | PR abierto, o mergeado y esperando prueba manual | 31 |
+| Finalizado | probada y en `main` | 41 |
+
+Al pasar a **En revisión**, dejá un comentario con:
+- la rama y los commits;
+- las migraciones nuevas, si hay;
+- qué se probó (build, tests, lint, prueba manual);
+- qué queda pendiente.
+
+Si queda trabajo para después, se abre otra tarjeta y se enlaza.
