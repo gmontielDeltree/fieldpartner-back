@@ -176,18 +176,28 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `LICENCE_END_DATE_INVALID`), `activeUsersAllowed` no menor a los `ACTIVE` (409 `LICENCE_SEATS_IN_USE`, con la
   licencia `FOR UPDATE` como en el login) y `status` `ACTIVE` ↔ `SUSPENDED` / `INACTIVE` (409
   `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha. `amountLicencesAllowed`
-  (lugares del licenciador) no baja del lugar asignado más alto (409 `LICENCE_SEATS_IN_USE`). Una cuenta
+  (lugares del licenciador) no baja del lugar asignado más alto, sea de `licence_assignments` (KAN-60) o de
+  `licence_seats` (409 `LICENCE_SEATS_IN_USE`). Una cuenta
   `CANCELLED` no admite cambios de licencia (409 `ACCOUNT_CANCELLED`); se bloquea la cuenta y después la licencia.
 
 ### Licenciador (`licence_front`)
 
-- Lo usan solo los `ADMIN` de cuentas Cat B/C (`CHANNEL_ALLOWED_ROLES`; en el legacy entraban solo los
-  `licence-admin-users`). `/licence-seats` (`GET`, `GET|PUT /:seatNumber`, `POST /:seatNumber/release`) son los
+- **Hay dos implementaciones de los lugares** (integración del 11-12-2026): `/licence-assignments` (KAN-60, la
+  referencia del equipo: cada lugar crea la cuenta Cat A del productor; ver § Prisma) y `/licence-seats` (la de
+  abajo, anterior). Quedaron las dos funcionando y **no se ven entre sí** (tablas `licence_assignments` y
+  `licence_seats`); falta decidir con el front del licenciador cuál queda. Las categorías son una sola: las de
+  KAN-74 (`/cooperative-categories`, `src/cooperative-catalog/`). `PATCH /accounts/:id/licence` mira las dos tablas
+  para no bajar `amountLicencesAllowed` de un lugar asignado.
+- Al licenciador entran todos los roles de una cuenta Cat B/C (KAN-60: leen todos, escribe el `ADMIN`), salvo los
+  administradores de un lugar de `/licence-seats`: son usuarios del licenciado dentro de la cuenta de la
+  cooperativa y el login los rechaza (403 `ACCOUNT_CHANNEL_NOT_ALLOWED`, `AuthBusiness.loginUserAllowedIn`).
+- `/licence-seats` (`GET`, `GET|PUT /:seatNumber`, `POST /:seatNumber/release`) son los
   lugares de la licencia de la cuenta (antes `licences-use` y `/licence-usage`): `GENERAL_ADMIN` o `ADMIN`,
   canales `licence_front` y `backoffice`, cuenta por `resolveTargetAccount`. La licencia es la `ACTIVE` de la
   cuenta (o la más reciente) y tiene `amountLicencesAllowed` lugares 1..N; un lugar sin fila o `RELEASED` está
-  disponible. Asignar (licencia vigente, si no 409 `LICENCE_EXPIRED`) guarda el licenciado, la zona (`/zones`) y la
-  categoría (`/cooperative-categories`, código único por cuenta) de la misma cuenta, y crea el administrador del
+  disponible. Asignar (licencia vigente, si no 409 `LICENCE_EXPIRED`) guarda el licenciado, la zona (`/zones`, las
+  operativas de la cuenta, no las `/cooperative-zones` de KAN-74) y la
+  categoría (`/cooperative-categories` de KAN-74, código único por cuenta) de la misma cuenta, y crea el administrador del
   licenciado: AdminCreateUser con contraseña temporal + usuario `USER` `PENDING` de la licencia con todos los
   menús (compensa en Cognito si falla la base). Mismo email = se conserva; otro email = el anterior queda
   `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado; el lugar `RELEASED`
@@ -196,8 +206,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `ASSIGNED` da 409 `LICENCE_SEAT_ADMIN` (se libera desde el licenciador, que decide qué pasa con los datos del
   licenciado) y reactivar al de un lugar liberado también (vuelve solo con su lugar). Las escrituras
   bloquean la licencia (`FOR UPDATE`); deshabilitar en Cognito al reemplazado/liberado va después del commit y es
-  best-effort (la base ya lo bloquea). **Pendiente de negocio:** ese usuario hoy no entra a ningún front
-  (`fieldpartner_front` solo acepta Cat A); falta decidir si el licenciado es una cuenta Cat A propia.
+  best-effort (la base ya lo bloquea). Ese usuario no entra a ningún front (`fieldpartner_front` solo acepta
+  Cat A): KAN-60 lo resolvió del otro modo, con una cuenta Cat A propia del licenciado (`/licence-assignments`).
 
 ## 3. Prisma
 
@@ -540,6 +550,8 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
 
 - Toda lógica en `businessLogic/` y toda regla de autorización (roles, scoping) lleva un
   `*.spec.ts`. Cognito siempre mockeado; los tests nunca tocan AWS.
+- Despliegue (imagen Docker, variables, migraciones al arrancar): `docs/despliegue.md`. El back responde igual
+  en `/api/<ruta>` y en `/<ruta>` (`src/common/http/api-prefix.ts`): ninguna ruta nueva puede empezar con `/api`.
 - Antes de dar algo por terminado: `npm run build`, `npm test` y `npm run lint` (0 warnings);
   si hubo cambios de schema, también `npm run db:check-drift`. CI (`npm run lint:check`, sin
   `--fix`) corre lo mismo en cada PR.
