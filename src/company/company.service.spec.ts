@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { CompanyService } from './company.service';
@@ -62,6 +62,6 @@ describe('CompanyService (KAN-73)', () => {
     prisma.company.delete.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('fk', { code: 'P2003', clientVersion: 'x' }),
     );
-    await expect(service.remove('co-1', admin)).rejects.toThrow(ConflictException);
+    await expect(service.remove('co-1', admin)).rejects.toMatchObject({ code: 'RECORD_IN_USE', status: 409 });
   });
 });

@@ -1,52 +1,47 @@
-# fieldpartner-backend — imagen para el despliegue en Gitea QTSAgro-BR (KAN-82).
-# La app escucha en el puerto 3000. La configuración llega por variables de entorno
-# (ver docker-entrypoint.sh y .env.example); nada de .env entra en la imagen.
+# fieldpartner-back: imagen para el despliegue de QTSAGRO-BR (docs/despliegue.md).
+# Escucha en el 3000; la configuración llega por variables de entorno.
 
-# ---------- build ----------
+# ---- build: dependencias completas, cliente de Prisma y nest build ----
 FROM node:22-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-
-# prisma-erd-generator (dev) necesita un navegador para dibujar ERD.md: en la imagen no hace falta.
-ENV DISABLE_ERD=true \
-    PUPPETEER_SKIP_DOWNLOAD=true
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl \
- && rm -rf /var/lib/apt/lists/*
-
+# prisma-erd-generator necesita un navegador headless: en la imagen no se genera el ERD.
+ENV DISABLE_ERD=true
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json tsconfig.build.json nest-cli.json ./
+COPY src ./src
+RUN npx prisma generate && npm run build
 
-COPY . .
-RUN npx prisma generate \
- && npm run build \
- && node -p "require('prisma/package.json').version" > .prisma-version \
- && npm prune --omit=dev
-
-# ---------- runtime ----------
-FROM node:22-bookworm-slim
+# ---- deps: solo dependencias de producción ----
+FROM node:22-bookworm-slim AS deps
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
+# ---- runtime ----
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends openssl tini \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
 ENV NODE_ENV=production \
-    PORT=3000
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl \
- && rm -rf /var/lib/apt/lists/*
-
-# La CLI de Prisma es dependencia de desarrollo; hace falta solo para `migrate deploy`
-# al arrancar. Se instala la misma versión que fija el package-lock.
-COPY --from=build /app/.prisma-version ./
-RUN npm install -g "prisma@$(cat .prisma-version)" && npm cache clean --force
-
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/prisma ./prisma
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-
+    PORT=3000 \
+    TRUST_PROXY=1
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+# Cliente generado + CLI de Prisma con sus motores (para `prisma migrate deploy` al arrancar).
+COPY --from=build --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build --chown=node:node /app/node_modules/@prisma ./node_modules/@prisma
+COPY --from=build --chown=node:node /app/node_modules/prisma ./node_modules/prisma
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node package.json ./
+COPY --chown=node:node docker/healthcheck.js ./docker/healthcheck.js
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 USER node
 EXPOSE 3000
-ENTRYPOINT ["docker-entrypoint.sh"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["node", "docker/healthcheck.js"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+CMD ["node", "dist/main.js"]

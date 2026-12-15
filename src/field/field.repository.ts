@@ -57,9 +57,14 @@ export class FieldRepository {
     return row ?? null;
   }
 
-  async insert(accountId: string, data: FieldScalars & { name: string }, hex: GeometryHex): Promise<string> {
+  async insert(
+    accountId: string,
+    data: FieldScalars & { name: string },
+    hex: GeometryHex,
+    db: Db = this.prisma,
+  ): Promise<string> {
     const id = randomUUID();
-    await this.prisma.$executeRaw`
+    await db.$executeRaw`
       INSERT INTO fields (id, "accountId", "countryId", name, geometry, "declaredHectares", "updatedAt")
       VALUES (${id}, ${accountId}, ${data.countryId ?? null}, ${data.name}, ${fromHex(hex)},
               ${data.declaredHectares ?? null}, ${nowUtc})`;
@@ -75,6 +80,25 @@ export class FieldRepository {
     }
     if (hex) sets.push(Prisma.sql`geometry = ${fromHex(hex)}`);
     await db.$executeRaw`UPDATE fields SET ${Prisma.join(sets, ', ')} WHERE id = ${id}`;
+  }
+
+  /**
+   * Locks the account row (`FOR UPDATE`) and returns its licensed hectares (V5, KAN-60): field
+   * writes of the same account, and the cooperative editing the producer's hectares, wait here.
+   */
+  async lockAccountMaxHectares(accountId: string, db: Db): Promise<number> {
+    const [row] = await db.$queryRaw<{ maxHectares: number }[]>`
+      SELECT "maxHectares" FROM accounts WHERE id = ${accountId} FOR UPDATE`;
+    return row?.maxHectares ?? 0;
+  }
+
+  /** Σ geodesic hectares of the account's active (not archived) fields, optionally without one. */
+  async activeHectares(accountId: string, db: Db, exceptFieldId?: string): Promise<number> {
+    const [row] = await db.$queryRaw<{ hectares: number }[]>`
+      SELECT COALESCE(SUM(hectares), 0) AS hectares FROM fields
+      WHERE "accountId" = ${accountId} AND "archivedAt" IS NULL
+        ${exceptFieldId ? Prisma.sql`AND id <> ${exceptFieldId}` : Prisma.empty}`;
+    return Number(row?.hectares ?? 0);
   }
 
   async archive(id: string): Promise<void> {

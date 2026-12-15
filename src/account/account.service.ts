@@ -5,6 +5,7 @@ import { AccountBusiness } from './businessLogic/account.business';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { UpdateCountersDto } from './dto/update-counters.dto';
+import { UpdateLicenceDto } from './dto/update-licence.dto';
 
 @Injectable()
 export class AccountService {
@@ -27,9 +28,15 @@ export class AccountService {
     return account;
   }
 
+  /** The status follows the transition table (AccountBusiness.update); a missing account is a 404. */
   async update(id: string, dto: UpdateAccountDto) {
     await this.findOne(id);
-    return this.accountRepository.update(id, dto);
+    return this.accountBusiness.update(id, dto);
+  }
+
+  async updateLicence(id: string, dto: UpdateLicenceDto) {
+    await this.findOne(id);
+    return this.accountBusiness.updateLicence(id, dto);
   }
 
   async remove(id: string) {

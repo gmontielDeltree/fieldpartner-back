@@ -51,10 +51,13 @@ describe('Stock (account scoping)', () => {
 
   it('writes in the caller account with the caller as author; GENERAL_ADMIN must name the account', async () => {
     await service.move(user, movement);
-    expect(business.move).toHaveBeenCalledWith('acc-1', 'u2', movement);
+    // Without Idempotency-Key nothing changes: no idempotency request reaches the business.
+    expect(business.move).toHaveBeenCalledWith('acc-1', 'u2', movement, undefined);
     expect(() => service.move(generalAdmin, movement)).toThrow(BadRequestException);
     await service.move(generalAdmin, movement, 'acc-9');
-    expect(business.move).toHaveBeenLastCalledWith('acc-9', 'u0', movement);
+    expect(business.move).toHaveBeenLastCalledWith('acc-9', 'u0', movement, undefined);
+    await service.move(user, movement, undefined, 'key-1');
+    expect(business.move).toHaveBeenLastCalledWith('acc-1', 'u2', movement, { key: 'key-1', endpoint: 'POST /stock-movements', body: movement });
     expect(() => service.reserve(admin, { lines: [] }, 'acc-2')).toThrow(ForbiddenException);
   });
 

@@ -23,9 +23,17 @@ import { CheckEmailDto } from './dto/check-email.dto';
  * Public registration (`/auth/register` in fieldpartner-auth) is deprecated: accounts and
  * users are created from the backoffice, or by an account ADMIN through `POST /users`.
  */
-// Tighter rate limit on auth: 10 requests / 60s per IP — curbs credential
-// stuffing / brute-force on login, forgot-password, etc.
-@Throttle({ default: { limit: 10, ttl: 60_000 } })
+/**
+ * Rate limits per IP and per route (the throttler keys by controller + handler):
+ * - strict (AUTH_STRICT_LIMIT) on everything that checks a password or a code, or sends an email:
+ *   curbs credential stuffing / brute force on login, forgot/confirm, complete-new-password…;
+ * - lenient (AUTH_SESSION_LIMIT) on `refresh` and `check-email`, which the fronts call on their own
+ *   (every token renewal, every keystroke of a form): with 10/min a user with several tabs got 429.
+ */
+export const AUTH_STRICT_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+export const AUTH_SESSION_LIMIT = { default: { limit: 60, ttl: 60_000 } };
+
+@Throttle(AUTH_STRICT_LIMIT)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -44,6 +52,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle(AUTH_SESSION_LIMIT)
   @Post('refresh')
   async refresh(@Headers('channel') channel: string | undefined, @Body() dto: RefreshTokenRequestDto) {
     return this.authService.refresh(dto.refreshToken, channel);
@@ -100,6 +109,7 @@ export class AuthController {
   }
 
   // Protected by the global JwtAuthGuard (no @Public()).
+  @Throttle(AUTH_SESSION_LIMIT)
   @Post('check-email')
   async checkEmail(@Body() dto: CheckEmailDto) {
     const exists = await this.authService.checkEmailExists(dto.email);

@@ -10,6 +10,7 @@ type Db = Prisma.TransactionClient | PrismaService;
 export interface CertifiedDocument {
   id: string;
   documentNumber: string;
+  contractId: string | null;
   exitField: { campaignId: string; zafra: string; cropId: string };
 }
 
@@ -44,9 +45,33 @@ export class CertificateDepositRepository {
       select: {
         id: true,
         documentNumber: true,
+        contractId: true,
         exitField: { select: { campaignId: true, zafra: true, cropId: true } },
       },
     });
+  }
+
+  /**
+   * What each sale contract still has pending (kg − kg already delivered by certificates, ≥ 0),
+   * with the contracts locked (`FOR UPDATE`, in id order) so two certificates of the same contract
+   * do not both release its pending kg. Read before the new certificate rows are written. A withdrawn
+   * contract (`isActive` false) already released what it had pending: 0.
+   */
+  async lockContractsPending(accountId: string, contractIds: string[], db: Db): Promise<Map<string, Prisma.Decimal>> {
+    if (!contractIds.length) return new Map();
+    const rows = await db.$queryRaw<{ id: string; kg: Prisma.Decimal; delivered: Prisma.Decimal }[]>`
+      SELECT c.id, CASE WHEN c."isActive" THEN c.kg ELSE 0 END AS kg,
+             COALESCE((SELECT SUM(r."netKg")
+                         FROM certificate_deposit_transports r
+                         JOIN transport_documents td ON td.id = r."transportDocumentId"
+                        WHERE td."contractId" = c.id), 0) AS delivered
+        FROM contract_sale_cereals c
+       WHERE c."accountId" = ${accountId} AND c.id IN (${Prisma.join(contractIds)})
+       ORDER BY c.id
+         FOR UPDATE OF c`;
+    return new Map(
+      rows.map((r) => [r.id, Prisma.Decimal.max(0, new Prisma.Decimal(r.kg).minus(new Prisma.Decimal(r.delivered)))]),
+    );
   }
 
   async campaignExists(accountId: string, id: string, db: Db): Promise<boolean> {

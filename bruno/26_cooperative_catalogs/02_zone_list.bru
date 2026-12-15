@@ -1,0 +1,15 @@
+meta {
+  name: List Cooperative Zones
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/cooperative-zones
+  body: none
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}

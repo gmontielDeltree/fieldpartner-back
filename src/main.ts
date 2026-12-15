@@ -4,6 +4,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
+import { configureApiPrefix } from './common/http/api-prefix';
+import { corsOrigins } from './common/http/cors-origins';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -15,21 +17,27 @@ async function bootstrap() {
   // Security headers
   app.use(helmet());
 
-  // CORS — explicit allow-list of origins; never reflect arbitrary origins with credentials.
-  // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers.
-  const corsOrigins = (
-    process.env.CORS_ORIGINS ??
-    'http://localhost:5173,http://localhost:5174,http://localhost:5175'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  // Behind the deploy proxy every request comes from the proxy's IP: without this the
+  // throttler (100 req/min per IP) would count all users together. TRUST_PROXY is the
+  // number of proxies in front (Express 'trust proxy'); unset → not trusted (local dev).
+  const trustProxy = process.env.TRUST_PROXY?.trim();
+  if (trustProxy) {
+    app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+  }
 
+  // The deploy proxy publishes the back under /api/ and may or may not strip it: every route
+  // answers at /api/<route> and at /<route>. API_PREFIX adds another path prefix (common/http).
+  configureApiPrefix(app);
+
+  // CORS — explicit allow-list of origins; never reflect arbitrary origins with credentials.
+  // Configure CORS_ORIGINS as a comma-separated list; defaults cover local Vite dev servers
+  // (front and backoffice on 5173-5175, license-manager on 8081) and the QTS domains.
   app.enableCors({
-    origin: corsOrigins,
+    origin: corsOrigins(),
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'channel'],
+    // Idempotency-Key: optional on the POSTs with stock effect or a number (common/idempotency).
+    allowedHeaders: ['Content-Type', 'Authorization', 'channel', 'Idempotency-Key'],
   });
 
   // Global exception filter — must be registered before pipes so it catches pipe errors too

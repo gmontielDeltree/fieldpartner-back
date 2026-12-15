@@ -19,9 +19,7 @@ export class CampaignService {
   async create(dto: CreateCampaignDto, caller: Caller, accountId?: string): Promise<CampaignDto> {
     const targetAccountId = resolveTargetAccount(caller, accountId);
     await this.campaignBusiness.assertReferencesInAccount(targetAccountId, dto);
-    const created = await this.campaignBusiness.create(targetAccountId, dto);
-    await this.campaignBusiness.lockLayoutIfClosed(created);
-    return created;
+    return this.campaignBusiness.create(targetAccountId, dto);
   }
 
   findAll(caller: Caller, accountId?: string, state?: CampaignState): Promise<CampaignDto[]> {
@@ -39,9 +37,7 @@ export class CampaignService {
     const campaign = await this.findOne(id, caller);
     await this.campaignBusiness.assertReferencesInAccount(campaign.accountId, dto);
     this.campaignBusiness.assertLayoutChangeAllowed(campaign, dto);
-    const updated = await this.campaignRepository.update(id, dto);
-    await this.campaignBusiness.lockLayoutIfClosed(updated);
-    return updated;
+    return this.campaignBusiness.update(campaign, dto);
   }
 
   async remove(id: string, caller: Caller): Promise<CampaignDto> {

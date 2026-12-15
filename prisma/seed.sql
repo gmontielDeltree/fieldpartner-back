@@ -98,7 +98,8 @@ VALUES
   ('crop-cotton', 'Algodón',   'Algodão',  'Cotton',     'TEXTILE',    NULL, ARRAY[]::"Labor"[], true,  true, true, true, true,  NOW(), NOW()),
   ('crop-peanut', 'Maní',      'Amendoim', 'Peanut',     'LEGUME',     NULL, ARRAY[]::"Labor"[], false, true, true, true, true,  NOW(), NOW()),
   ('crop-canola', 'Canola',    'Canola',   'Canola',     'OILSEED',    NULL, ARRAY[]::"Labor"[], true,  true, true, true, true,  NOW(), NOW())
-ON CONFLICT (id) DO NOTHING;
+-- Sin target: tampoco duplica un cultivo que ya exista con el mismo nombre y otro id (índice único lower("descriptionES")).
+ON CONFLICT DO NOTHING;
 
 -- -------------------------
 -- MOVEMENT TYPES (catálogo global)
@@ -121,8 +122,8 @@ FROM (VALUES
   ('mvt-withdraw',  'Orden de Retiro',               'Orden de retiro',                'Ordem de retirada',            'Withdrawal order',       'Retiro de insumos del depósito',      false, 'SUBTRACT'),
   ('mvt-labor',     'Labores',                       'Labores',                        'Trabalhos',                    'Field work',             'Consumo por labores en el lote',      false, 'SUBTRACT')
 ) AS v(id, name, concept_es, concept_pt, concept_en, description, manual, stock_sum)
-WHERE NOT EXISTS (SELECT 1 FROM movement_types m WHERE m.name = v.name)
-ON CONFLICT (id) DO NOTHING;
+WHERE NOT EXISTS (SELECT 1 FROM movement_types m WHERE lower(m.name) = lower(v.name))
+ON CONFLICT DO NOTHING;
 
 -- =============================================================
 -- Verificación rápida — ejecutar por separado para confirmar

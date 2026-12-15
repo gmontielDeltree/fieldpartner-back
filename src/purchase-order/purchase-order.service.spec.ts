@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { requestHash } from '../common/idempotency/idempotency';
 import { NumeratorType, UserRole } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { PurchaseOrderService } from './purchase-order.service';
@@ -58,6 +59,24 @@ describe('PurchaseOrderService (KAN-72)', () => {
       items: { create: [expect.objectContaining({ inputId: 'in-1', unitMeasurement: 'kg' }), expect.objectContaining({ inputId: 'in-2', unitMeasurement: null })] },
     });
     expect(data).not.toHaveProperty('items.create.0.id');
+  });
+
+  it('Idempotency-Key: the key goes in the create transaction; a repeat returns the order without taking another number', async () => {
+    const body = { businessId: 'se-1', taxPercentage: 10, creationDate: '2026-11-30', items };
+    tx.$queryRaw = jest.fn().mockResolvedValue([{ id: 'ik-1' }]);
+    tx.idempotencyKey = { findUnique: jest.fn(), update: jest.fn() };
+    await service.create(body, admin, undefined, 'po-key');
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(numerators.takeNext).toHaveBeenCalledTimes(1);
+
+    tx.$queryRaw = jest.fn().mockResolvedValue([]);
+    tx.idempotencyKey.findUnique.mockResolvedValue({
+      endpoint: 'POST /purchase-orders',
+      requestHash: requestHash('POST /purchase-orders', body),
+      response: { id: 'po-1', orderNumber: 7 },
+    });
+    expect(await service.create(body, admin, undefined, 'po-key')).toEqual({ id: 'po-1', orderNumber: 7 });
+    expect(numerators.takeNext).toHaveBeenCalledTimes(1);
   });
 
   it('without a date the order is dated today', async () => {

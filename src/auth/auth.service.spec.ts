@@ -27,6 +27,7 @@ describe('AuthService', () => {
     };
     business = {
       completeLogin: jest.fn().mockResolvedValue({ user: {}, auth: tokens }),
+      assertCanCompleteLogin: jest.fn(),
       assertRenewable: jest.fn(),
     };
     repo = { clearActiveSession: jest.fn(), existsByEmail: jest.fn() };
@@ -47,6 +48,15 @@ describe('AuthService', () => {
       email: 'owner@test.com',
     });
     expect(business.completeLogin).not.toHaveBeenCalled();
+    expect(business.assertCanCompleteLogin).toHaveBeenCalledWith('owner@test.com', 'backoffice');
+  });
+
+  it('login: a user that could not log in gets no new-password challenge (its password is never changed)', async () => {
+    cognito.initiateAuth.mockResolvedValueOnce({ challengeName: 'NEW_PASSWORD_REQUIRED', session: 'sess-1' });
+    const rejected = new Error('ACCOUNT_INACTIVE');
+    business.assertCanCompleteLogin.mockRejectedValueOnce(rejected);
+    await expect(service.login(dto, 'fieldpartner_front')).rejects.toBe(rejected);
+    expect(cognito.respondToNewPasswordChallenge).not.toHaveBeenCalled();
   });
 
   it('login: an unknown or missing channel is rejected before reaching Cognito', async () => {

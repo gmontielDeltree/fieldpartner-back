@@ -1,0 +1,31 @@
+meta {
+  name: Create Cooperative Zone
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/cooperative-zones
+  body: json
+  auth: none
+}
+
+params:query {
+  accountId: {{accountId}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "nor1",
+    "description": "Zona Norte"
+  }
+}
+
+docs {
+  Solo cuentas B/C (KAN-74). El código se guarda en mayúsculas (alfanumérico, hasta 6).
+  `accountId` solo lo usa un GENERAL_ADMIN; el resto opera sobre su cuenta.
+}

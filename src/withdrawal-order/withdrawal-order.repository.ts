@@ -68,6 +68,11 @@ export class WithdrawalOrderRepository {
     await db.withdrawalOrder.update({ where: { id }, data: { state }, select: { id: true } });
   }
 
+  /** Whether the order is the reservation of a scheduled labor (`Activity.withdrawalOrderId`). */
+  async isActivityReservation(id: string, db: Db): Promise<boolean> {
+    return (await db.activity.count({ where: { withdrawalOrderId: id } })) > 0;
+  }
+
   delete(id: string, db: Db): Promise<WithdrawalOrderRow> {
     return db.withdrawalOrder.delete({ where: { id }, select: WITHDRAWAL_ORDER_SELECT });
   }

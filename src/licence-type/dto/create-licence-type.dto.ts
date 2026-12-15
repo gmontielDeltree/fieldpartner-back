@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsInt, IsUUID, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsInt, Min } from 'class-validator';
 
 export class CreateLicenceTypeDto {
   @IsString()
@@ -9,9 +9,13 @@ export class CreateLicenceTypeDto {
   @IsString()
   description?: string;
 
-  /** System (product) the licence type belongs to. */
+  /**
+   * System (product) the licence type belongs to: the `id` of a row of `/systems`. Not a UUID
+   * (the seed uses `sys-basic`…); one that does not exist is a 400 INVALID_REFERENCE (FK).
+   */
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @IsNotEmpty()
   systemId?: string | null;
 
   @IsOptional()

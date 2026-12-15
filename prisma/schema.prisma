@@ -50,6 +50,12 @@ enum AccountStatus {
   CANCELLED
 }
 
+/// A seat of a cooperative's licence (KAN-60): ASSIGNED to a producer, or RELEASED (history).
+enum LicenceAssignmentStatus {
+  ASSIGNED
+  RELEASED
+}
+
 enum LicenceStatus {
   ACTIVE
   INACTIVE
@@ -160,14 +166,18 @@ model Country {
   @@map("countries")
 }
 
+/// Global catalog of postal codes (ex CouchDB zip-code-arg / zip-code-pry). A code covers
+/// several localities, so the business key is country + code + locality + state.
 model ZipCode {
   id          Int    @id @default(autoincrement())
   code        String
   locality    String
   state       String
+  /// ISO 3166-1 alpha-2, the same code as `countries.code` (AR, PY).
   countryCode String
 
-  @@unique([code, countryCode])
+  @@unique([countryCode, code, locality, state])
+  @@index([countryCode, code])
   @@map("zip_codes")
 }
 
@@ -438,40 +448,67 @@ model Account {
   createdAt                DateTime        @default(now())
   updatedAt                DateTime        @updatedAt
 
-  licences            Licence[]
-  companies           Company[]
-  corporateContracts  CorporateContract[]
-  zones               Zone[]
-  deposits            Deposit[]
-  fields              Field[]
-  lotLayouts          LotLayout[]
-  campaigns           Campaign[]
-  vehicles            Vehicle[]
-  vehicleTypes        VehicleType[]
-  costExpenses        CostExpense[]
-  inputs              Input[]
-  stocks              Stock[]
-  stockMovements      StockMovement[]
-  cropBalances        CropBalance[]
-  exitFields          ExitField[]
-  withdrawalOrders    WithdrawalOrder[]
-  numerators          Numerator[]
-  originDestinations  OriginDestination[]
-  socialEntities      SocialEntity[]
-  laborServices       LaborService[]
-  purchaseOrders      PurchaseOrder[]
-  productiveUnits     ProductiveUnit[]
-  contractSaleCereals ContractSaleCereal[]
-  transportDocuments  TransportDocument[]
-  certificateDeposits CertificateDeposit[]
-  campaignExpenses    CampaignExpense[]
-  cropCycles          CropCycle[]
-  activities          Activity[]
-  activityExecutions  ActivityExecution[]
-  fieldNotes          FieldNote[]
-  soilAnalyses        SoilAnalysis[]
+  licences              Licence[]
+  companies             Company[]
+  corporateContracts    CorporateContract[]
+  zones                 Zone[]
+  deposits              Deposit[]
+  fields                Field[]
+  lotLayouts            LotLayout[]
+  campaigns             Campaign[]
+  vehicles              Vehicle[]
+  vehicleTypes          VehicleType[]
+  costExpenses          CostExpense[]
+  inputs                Input[]
+  stocks                Stock[]
+  stockMovements        StockMovement[]
+  cropBalances          CropBalance[]
+  exitFields            ExitField[]
+  withdrawalOrders      WithdrawalOrder[]
+  numerators            Numerator[]
+  originDestinations    OriginDestination[]
+  socialEntities        SocialEntity[]
+  laborServices         LaborService[]
+  purchaseOrders        PurchaseOrder[]
+  productiveUnits       ProductiveUnit[]
+  contractSaleCereals   ContractSaleCereal[]
+  transportDocuments    TransportDocument[]
+  certificateDeposits   CertificateDeposit[]
+  campaignExpenses      CampaignExpense[]
+  cropCycles            CropCycle[]
+  activities            Activity[]
+  activityExecutions    ActivityExecution[]
+  fieldNotes            FieldNote[]
+  soilAnalyses          SoilAnalysis[]
+  licenceSeats          LicenceSeat[]
+  idempotencyKeys       IdempotencyKey[]
+
+  // Cat B/C (licenciador): catálogos de la cooperativa (KAN-74) y lugares asignados (KAN-60).
+  cooperativeZones      CooperativeZone[]
+  cooperativeCategories CooperativeCategory[]
+  licensorAssignments   LicenceAssignment[]   @relation("LicensorAssignments")
+  // Cuenta de un productor: la asignación que la creó (KAN-60).
+  licenseeAssignment    LicenceAssignment?    @relation("LicenseeAssignment")
 
   @@map("accounts")
+}
+
+/// `Idempotency-Key` header of a POST with stock effect or a number (decided 03-12-2026): one row per
+/// account + key, written in the same transaction as the effect. A repeat of the same endpoint and body
+/// gets `response` back without repeating the effect; another endpoint or body is 409
+/// IDEMPOTENCY_KEY_REUSED. `response` keeps Decimal and Date tagged (see common/idempotency).
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  key         String
+  endpoint    String
+  requestHash String
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  @@unique([accountId, key])
+  @@map("idempotency_keys")
 }
 
 model Licence {
@@ -490,8 +527,60 @@ model Licence {
   updatedAt             DateTime      @updatedAt
 
   users User[]
+  seats LicenceSeat[]
 
   @@map("licences")
+}
+
+// ─── Licenciador (licence_front): seats of a Cat B/C licence ────────────────
+
+enum LicenceSeatStatus {
+  ASSIGNED
+  RELEASED
+}
+
+/// A seat of a Cat B/C licence (CouchDB: licences-use). The licence has `amountLicencesAllowed`
+/// seats numbered 1..N; a seat without a row (or RELEASED) is available. Assigning one stores the
+/// licensee (the cooperative/company that receives it), its zone and category, and creates the
+/// licensee's administrator user. Releasing it deactivates that user and clears the licensee.
+/// Overlaps `LicenceAssignment` (KAN-60, the team's reference: the seat creates the producer's own
+/// Cat A account); kept working until the licenciador front settles on one. Its category is a
+/// `CooperativeCategory` of KAN-74; its zone is still the account's operational `Zone`.
+model LicenceSeat {
+  id                    String               @id @default(uuid())
+  accountId             String
+  account               Account              @relation(fields: [accountId], references: [id])
+  licenceId             String
+  licence               Licence              @relation(fields: [licenceId], references: [id])
+  seatNumber            Int
+  status                LicenceSeatStatus    @default(ASSIGNED)
+  adminUserId           String?              @unique
+  adminUser             User?                @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  zoneId                String?
+  zone                  Zone?                @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  cooperativeCategoryId String?
+  cooperativeCategory   CooperativeCategory? @relation(fields: [cooperativeCategoryId], references: [id], onDelete: Restrict)
+  fantasyName           String?
+  socialReason          String?
+  tributaryCode         String?
+  phone                 String?
+  address               String?
+  locality              String?
+  province              String?
+  zipCode               String?
+  secondaryContact      String?
+  website               String?
+  observation           String?
+  assignedAt            DateTime?
+  releasedAt            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@unique([licenceId, seatNumber])
+  @@index([accountId])
+  @@index([zoneId])
+  @@index([cooperativeCategoryId])
+  @@map("licence_seats")
 }
 
 model User {
@@ -519,6 +608,7 @@ model User {
   executions      ActivityExecution[]
   fieldNotes      FieldNote[]
   soilAnalyses    SoilAnalysis[]
+  licenceSeat     LicenceSeat?
 
   @@map("users")
 }
@@ -609,6 +699,90 @@ model CorporateContractCompany {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Licensing — Cat B/C cooperatives (KAN-74, KAN-60)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// A zone of a cooperative (Cat B/C account) to classify the producers it licenses (KAN-74).
+/// Not the account's operational `Zone`. `code` is uppercase alphanumeric, up to 6
+/// characters, unique per account and editable (assignments reference the row by id).
+model CooperativeZone {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments LicenceAssignment[]
+
+  @@unique([accountId, code])
+  @@map("cooperative_zones")
+}
+
+/// A category of a cooperative (Cat B/C account) for its producers (KAN-74). Same rules as
+/// `CooperativeZone`.
+model CooperativeCategory {
+  id          String   @id @default(uuid())
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id])
+  code        String   @db.VarChar(6)
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments  LicenceAssignment[]
+  /// Seats of the local licenciador (`/licence-seats`) that use the category.
+  licenceSeats LicenceSeat[]
+
+  @@unique([accountId, code])
+  @@map("cooperative_categories")
+}
+
+/// A seat of a cooperative's licence assigned to a producer (KAN-60; "LicenciaUso" of spec M103).
+/// The cooperative (Cat B/C, the licensor) has `amountLicencesAllowed` seats in its licence; each
+/// assignment creates the producer's own Cat A account (`licenseeAccountId`), whose users use the
+/// front with their data isolated by account. The licensee data is what the cooperative loads (not
+/// the producer's `Company`). `hectaresAllowed` (MaxUnitVal) is mirrored in the producer
+/// account's `maxHectares`; Σ of the ASSIGNED ones ≤ the cooperative's `maxHectares` (V3).
+/// One ASSIGNED row per seat (partial unique index in the migration); RELEASED rows are history.
+model LicenceAssignment {
+  id                String                  @id @default(uuid())
+  licensorAccountId String
+  licensorAccount   Account                 @relation("LicensorAssignments", fields: [licensorAccountId], references: [id])
+  seatNumber        Int
+  /// `{licence type}{seats NNNN}{seat SSSS}`, e.g. L00030001, fixed when assigned.
+  code              String
+  licenseeAccountId String                  @unique
+  licenseeAccount   Account                 @relation("LicenseeAssignment", fields: [licenseeAccountId], references: [id])
+  zoneId            String
+  zone              CooperativeZone         @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  categoryId        String
+  category          CooperativeCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  hectaresAllowed   Int
+  contact           String
+  email             String
+  fantasyName       String?
+  socialReason      String?
+  tributaryCode     String?
+  phone             String?
+  address           String?
+  locality          String?
+  province          String?
+  zipCode           String?
+  observation       String?
+  status            LicenceAssignmentStatus @default(ASSIGNED)
+  releasedAt        DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([licensorAccountId, status])
+  @@index([zoneId])
+  @@index([categoryId])
+  @@map("licence_assignments")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Supply / Input Catalog (global defaults + per-account records)
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -617,7 +791,7 @@ model Input {
   accountId               String?
   account                 Account?   @relation(fields: [accountId], references: [id])
   countryId               String?
-  country                 Country?   @relation(fields: [countryId], references: [id])
+  country                 Country?   @relation(fields: [countryId], references: [id], onDelete: Restrict)
   replacementId           String?
   replacement             Input?     @relation("InputReplacement", fields: [replacementId], references: [id])
   replacedBy              Input[]    @relation("InputReplacement")
@@ -645,11 +819,11 @@ model Input {
   documentFile            String?
   documentFileName        String?
   inputTypeId             Int?
-  inputType               InputType? @relation(fields: [inputTypeId], references: [id])
+  inputType               InputType? @relation(fields: [inputTypeId], references: [id], onDelete: Restrict)
   categoryId              String?
-  category                Category?  @relation(fields: [categoryId], references: [id])
+  category                Category?  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   cropId                  String?
-  crop                    Crop?      @relation(fields: [cropId], references: [id])
+  crop                    Crop?      @relation(fields: [cropId], references: [id], onDelete: Restrict)
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
 
@@ -687,13 +861,14 @@ model Zone {
   accountId   String
   account     Account  @relation(fields: [accountId], references: [id])
   countryId   String?
-  country     Country? @relation(fields: [countryId], references: [id])
+  country     Country? @relation(fields: [countryId], references: [id], onDelete: Restrict)
   name        String
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  campaigns Campaign[]
+  campaigns    Campaign[]
+  licenceSeats LicenceSeat[]
 
   @@map("zones")
 }
@@ -752,7 +927,7 @@ model Field {
   accountId        String
   account          Account                                    @relation(fields: [accountId], references: [id])
   countryId        String?
-  country          Country?                                   @relation(fields: [countryId], references: [id])
+  country          Country?                                   @relation(fields: [countryId], references: [id], onDelete: Restrict)
   name             String
   geometry         Unsupported("geometry(MultiPolygon,4326)")
   hectares         Float?                                     @default(dbgenerated("(st_area((geometry)::geography) / (10000)::double precision)"))

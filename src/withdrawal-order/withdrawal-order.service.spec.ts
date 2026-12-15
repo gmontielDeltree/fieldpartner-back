@@ -50,14 +50,14 @@ describe('WithdrawalOrderService (scoping)', () => {
 
   it('confirm and remove run on the order account, with the caller as the user', async () => {
     await service.confirm('wo-1', { withdrawalDate: '2026-11-30', items: [{ itemId: 'i1', amount: 1 }] }, admin);
-    expect(business.confirm).toHaveBeenCalledWith('wo-1', 'acc-1', 'ga', expect.anything());
+    expect(business.confirm).toHaveBeenCalledWith('wo-1', 'acc-1', 'ga', expect.anything(), undefined);
     await service.remove('wo-1', user);
     expect(business.remove).toHaveBeenCalledWith('wo-1', 'acc-1');
   });
 
   it('creates in the caller account; another account is a 403', async () => {
     await service.create({ items: [] } as any, user);
-    expect(business.create).toHaveBeenCalledWith('acc-1', expect.anything());
+    expect(business.create).toHaveBeenCalledWith('acc-1', expect.anything(), undefined);
     await expect(service.create({ items: [] } as any, user, 'acc-2')).rejects.toThrow();
   });
 });

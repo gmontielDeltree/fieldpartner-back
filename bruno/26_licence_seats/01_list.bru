@@ -1,0 +1,16 @@
+meta {
+  name: List Licence Seats
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/licence-seats
+  body: none
+  auth: none
+}
+
+docs {
+  Lugares de la licencia de la cuenta (licenciador, login con channel licence_front).
+  Un GENERAL_ADMIN agrega ?accountId=.
+}

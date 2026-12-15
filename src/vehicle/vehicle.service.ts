@@ -1,6 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Caller } from '../auth/roles.guard';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { VehicleRepository } from './vehicle.repository';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
@@ -37,14 +37,10 @@ export class VehicleService {
 
   async remove(id: string, caller: Caller): Promise<VehicleDto> {
     await this.findOne(id, caller);
-    try {
-      return await this.repository.remove(id);
-    } catch (error) {
-      // The global filter maps P2003 to 400 "missing reference"; here it means "still in use".
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException(`Vehicle ${id} is used by other records`);
-      }
-      throw error;
-    }
+    // Still referenced (FK RESTRICT): 409 RECORD_IN_USE instead of the filter's generic answer.
+    return deleteUnlessInUse(
+      () => this.repository.remove(id),
+      'No se puede borrar el vehículo: lo usan salidas de campo, cartas de porte u otros registros',
+    );
   }
 }

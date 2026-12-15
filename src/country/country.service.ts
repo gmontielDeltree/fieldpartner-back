@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode, BusinessException } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { CountryRepository } from './country.repository';
 import { CreateCountryDto } from './dto/create-country.dto';
 import { UpdateCountryDto } from './dto/update-country.dto';
@@ -30,8 +32,24 @@ export class CountryService {
     return this.countryRepository.update(id, dto);
   }
 
+  /**
+   * Fields, zones and inputs point at the country by id (FK RESTRICT → P2003); accounts, licences,
+   * companies, deposits, third parties and purchase orders keep its code as text. Either way a
+   * country in use is a 409 CATALOG_IN_USE, and nothing is left without its country.
+   */
   async remove(id: string) {
-    await this.findOne(id);
-    return this.countryRepository.remove(id);
+    const { code } = await this.findOne(id);
+    if (await this.countryRepository.isCodeInUse(code)) {
+      throw new BusinessException(
+        BusinessErrorCode.CATALOG_IN_USE,
+        'No se puede borrar el país: lo usan cuentas, campos, zonas, insumos u otros registros',
+        HttpStatus.CONFLICT,
+      );
+    }
+    return deleteUnlessInUse(
+      () => this.countryRepository.remove(id),
+      'No se puede borrar el país: lo usan cuentas, campos, zonas, insumos u otros registros',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }
