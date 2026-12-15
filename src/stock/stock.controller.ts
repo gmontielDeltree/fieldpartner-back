@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { IdempotencyKey } from '../common/idempotency/idempotency';
 import { Request } from 'express';
 import { Caller, RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -54,13 +55,23 @@ export class StockMovementController {
   }
 
   @Post()
-  create(@Body() dto: CreateStockMovementDto, @Query() query: AccountScopeQueryDto, @Req() req: CallerRequest) {
-    return this.stockService.move(req.caller, dto, query.accountId);
+  create(
+    @Body() dto: CreateStockMovementDto,
+    @Query() query: AccountScopeQueryDto,
+    @Req() req: CallerRequest,
+    @IdempotencyKey() key?: string,
+  ) {
+    return this.stockService.move(req.caller, dto, query.accountId, key);
   }
 
   @Post('transfer')
-  transfer(@Body() dto: CreateStockTransferDto, @Query() query: AccountScopeQueryDto, @Req() req: CallerRequest) {
-    return this.stockService.transfer(req.caller, dto, query.accountId);
+  transfer(
+    @Body() dto: CreateStockTransferDto,
+    @Query() query: AccountScopeQueryDto,
+    @Req() req: CallerRequest,
+    @IdempotencyKey() key?: string,
+  ) {
+    return this.stockService.transfer(req.caller, dto, query.accountId, key);
   }
 
   @Post('transformation')
@@ -68,7 +79,8 @@ export class StockMovementController {
     @Body() dto: CreateStockTransformationDto,
     @Query() query: AccountScopeQueryDto,
     @Req() req: CallerRequest,
+    @IdempotencyKey() key?: string,
   ) {
-    return this.stockService.transform(req.caller, dto, query.accountId);
+    return this.stockService.transform(req.caller, dto, query.accountId, key);
   }
 }

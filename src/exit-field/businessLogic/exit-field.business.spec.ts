@@ -1,4 +1,5 @@
 import { InOutDirection, StockItemType } from '@prisma/client';
+import { encodeResponse, requestHash } from '../../common/idempotency/idempotency';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { EXIT_FIELD_SOURCE, ExitFieldBusiness } from './exit-field.business';
 
@@ -9,6 +10,19 @@ const codeOf = (promise: Promise<unknown>) =>
     () => 'no error',
     (e) => e.getResponse().code,
   );
+
+
+/** The transaction as the idempotency table sees it: `stored` = a previous use of the key. */
+const withIdempotency = (target: any, stored?: { endpoint: string; body: unknown; response: unknown }) =>
+  Object.assign(target, {
+    $queryRaw: jest.fn().mockResolvedValue(stored ? [] : [{ id: 'ik-1' }]),
+    idempotencyKey: {
+      findUnique: jest.fn().mockResolvedValue(
+        stored && { endpoint: stored.endpoint, requestHash: requestHash(stored.endpoint, stored.body), response: encodeResponse(stored.response) },
+      ),
+      update: jest.fn(),
+    },
+  });
 
 describe('ExitFieldBusiness.create', () => {
   let exits: Record<string, jest.Mock>;
@@ -93,6 +107,17 @@ describe('ExitFieldBusiness.create', () => {
         sourceId: 'ef-1',
       }),
     );
+  });
+
+  it('Idempotency-Key: a repeat of the same exit returns the first one and takes no grain out again', async () => {
+    const request = { key: 'exit-1', endpoint: 'POST /exit-fields', body: dto() };
+    withIdempotency(tx, { endpoint: request.endpoint, body: dto(), response: { id: 'ef-1', kgNet: 17640 } });
+    const result: any = await business.create('acc-1', 'u1', dto(), request);
+    expect(result).toEqual({ id: 'ef-1', kgNet: 17640 });
+    expect(exits.create).not.toHaveBeenCalled();
+    expect(stock.moveWithin).not.toHaveBeenCalled();
+    delete (tx as any).$queryRaw;
+    delete (tx as any).idempotencyKey;
   });
 
   it('a stock rejection propagates (the transaction rolls the exit back)', async () => {

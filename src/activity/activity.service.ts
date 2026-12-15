@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { idempotencyOf } from '../common/idempotency/idempotency';
 import { Caller } from '../auth/roles.guard';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { ActivityRepository } from './activity.repository';
@@ -35,8 +36,9 @@ export class ActivityService {
     return toActivityDto(await this.business.update(id, accountFilter(caller), dto));
   }
 
-  async execute(id: string, dto: ExecuteActivityDto, caller: Caller): Promise<ActivityDto> {
-    return toActivityDto(await this.business.execute(id, accountFilter(caller), caller.id ?? null, dto));
+  async execute(id: string, dto: ExecuteActivityDto, caller: Caller, idempotencyKey?: string): Promise<ActivityDto> {
+    const idem = idempotencyOf(idempotencyKey, `POST /activities/${id}/execute`, dto);
+    return toActivityDto(await this.business.execute(id, accountFilter(caller), caller.id ?? null, dto, idem));
   }
 
   async stampWorkOrder(id: string, caller: Caller): Promise<ActivityDto> {

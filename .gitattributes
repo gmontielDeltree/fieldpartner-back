@@ -1,0 +1,2 @@
+# Scripts que corren dentro de los contenedores: siempre con LF.
+*.sh text eol=lf

@@ -1,0 +1,24 @@
+name: Desplegar
+on:
+  push:
+    branches: [develop, test, main]
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedir despliegue
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          RAMA: ${{ gitea.ref_name }}
+        run: |
+          case "$RAMA" in
+            develop) AMB=develop ;;
+            test)    AMB=test ;;
+            main)    AMB=prod ;;
+          esac
+          curl -fsS -X POST \
+            -H "Authorization: token $DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" \
+            http://10.200.76.2:3000/api/v1/repos/qtsagrobr/despliegue/actions/workflows/desplegar.yml/dispatches \
+            -d "{\"ref\":\"$RAMA\",\"inputs\":{\"ambiente\":\"$AMB\"}}"

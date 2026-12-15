@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
+import { BusinessException } from '../common/exceptions/business.exception';
 import { Caller } from '../auth/roles.guard';
 import { ZoneService } from './zone.service';
 import { ZoneRepository } from './zone.repository';
@@ -89,5 +90,25 @@ describe.each(CASES)('$name (account scoping)', ({ model, build, body }) => {
     await expect(service[method](...args)).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma[model].update).not.toHaveBeenCalled();
     expect(prisma[model].delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('ZoneService — name unique per account (e2e 2026-12)', () => {
+  const uniqueViolation = () =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' });
+
+  it.each(['create', 'update'] as const)('%s with a name the account already has → 409 DUPLICATE_ENTRY with a clear message', async (op) => {
+    const prisma: any = { zone: delegate() };
+    prisma.zone.findFirst.mockResolvedValue({ id: 'z-1' });
+    prisma.zone[op].mockRejectedValue(uniqueViolation());
+    const service = new ZoneService(new ZoneRepository(prisma));
+    const call = op === 'create' ? service.create({ name: 'norte' }, admin) : service.update('z-1', { name: 'NORTE' }, admin);
+    const error = await call.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessException);
+    expect((error as BusinessException).getStatus()).toBe(409);
+    expect((error as BusinessException).getResponse()).toEqual({
+      code: 'DUPLICATE_ENTRY',
+      message: 'Ya existe una zona con ese nombre en la cuenta',
+    });
   });
 });

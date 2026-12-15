@@ -21,6 +21,7 @@ import { AccountService } from './account.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { UpdateCountersDto } from './dto/update-counters.dto';
+import { UpdateLicenceDto } from './dto/update-licence.dto';
 
 // Authenticated by the global JwtAuthGuard. Account management is platform-admin
 // (GENERAL_ADMIN) territory; an account ADMIN may only read its own account.
@@ -47,7 +48,12 @@ export class AccountController {
     return this.accountService.findAll({ category, status });
   }
 
+  /**
+   * Any role may read its own account (KAN-60: every user of a B/C cooperative uses the licensor
+   * app, whose dashboard reads it). Other accounts stay GENERAL_ADMIN-only (assertOwnership).
+   */
   @Get(':id')
+  @Roles(UserRole.GENERAL_ADMIN, UserRole.ADMIN, UserRole.USER)
   findOne(@Param('id') id: string, @Req() req: Request & { caller: Caller }) {
     this.assertOwnership(id, req.caller);
     return this.accountService.findOne(id);
@@ -64,6 +70,14 @@ export class AccountController {
   @Channels(Channel.Backoffice)
   update(@Param('id') id: string, @Body() dto: UpdateAccountDto) {
     return this.accountService.update(id, dto);
+  }
+
+  /** Renew/extend, seats and suspend/reactivate the account's licence (see AccountBusiness.updateLicence). */
+  @Patch(':id/licence')
+  @Roles(UserRole.GENERAL_ADMIN)
+  @Channels(Channel.Backoffice)
+  updateLicence(@Param('id') id: string, @Body() dto: UpdateLicenceDto) {
+    return this.accountService.updateLicence(id, dto);
   }
 
   @Patch(':id/counters')

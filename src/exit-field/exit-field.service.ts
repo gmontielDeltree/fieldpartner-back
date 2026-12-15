@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { idempotencyOf } from '../common/idempotency/idempotency';
 import { Caller } from '../auth/roles.guard';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { ExitFieldRepository } from './exit-field.repository';
@@ -18,9 +19,10 @@ export class ExitFieldService {
     private readonly business: ExitFieldBusiness,
   ) {}
 
-  async create(dto: CreateExitFieldDto, caller: Caller, accountId?: string): Promise<ExitFieldDto> {
+  async create(dto: CreateExitFieldDto, caller: Caller, accountId?: string, idempotencyKey?: string): Promise<ExitFieldDto> {
     const target = resolveTargetAccount(caller, accountId);
-    return toExitFieldDto(await this.business.create(target, caller.id ?? null, dto));
+    const idem = idempotencyOf(idempotencyKey, 'POST /exit-fields', dto);
+    return toExitFieldDto(await this.business.create(target, caller.id ?? null, dto, idem));
   }
 
   async findAll(caller: Caller, query: ExitFieldQueryDto): Promise<ExitFieldDto[]> {

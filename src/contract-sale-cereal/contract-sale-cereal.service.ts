@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { idempotencyOf } from '../common/idempotency/idempotency';
 import { Caller } from '../auth/roles.guard';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { ContractSaleCerealRepository } from './contract-sale-cereal.repository';
@@ -26,9 +27,10 @@ export class ContractSaleCerealService {
     private readonly business: ContractSaleCerealBusiness,
   ) {}
 
-  async create(dto: CreateContractSaleCerealDto, caller: Caller, accountId?: string): Promise<ContractSaleCerealDto> {
+  async create(dto: CreateContractSaleCerealDto, caller: Caller, accountId?: string, idempotencyKey?: string): Promise<ContractSaleCerealDto> {
     const target = resolveTargetAccount(caller, accountId);
-    return toContractSaleCerealDto(await this.business.create(target, dto)); // a new contract has nothing delivered
+    const idem = idempotencyOf(idempotencyKey, 'POST /contract-sale-cereals', dto);
+    return toContractSaleCerealDto(await this.business.create(target, dto, idem)); // a new contract has nothing delivered
   }
 
   async findAll(caller: Caller, query: ContractSaleCerealQueryDto): Promise<ContractSaleCerealDto[]> {

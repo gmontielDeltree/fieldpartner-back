@@ -67,7 +67,7 @@ export class MenuModuleBusiness {
     const children = await this.menuModuleRepository.findChildren(id);
     if (children.length > 0) {
       throw new BusinessException(
-        BusinessErrorCode.INVALID_REFERENCE,
+        BusinessErrorCode.CATALOG_IN_USE,
         `El menú tiene submenús (${children.map((c) => c.id).join(', ')}); movelos o eliminalos primero`,
         HttpStatus.CONFLICT,
       );

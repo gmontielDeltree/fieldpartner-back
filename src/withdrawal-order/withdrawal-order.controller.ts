@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { IdempotencyKey } from '../common/idempotency/idempotency';
 import { Request } from 'express';
 import { Caller, RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -22,8 +23,9 @@ export class WithdrawalOrderController {
     @Body() dto: CreateWithdrawalOrderDto,
     @Query() query: AccountScopeQueryDto,
     @Req() req: Request & { caller: Caller },
+    @IdempotencyKey() key?: string,
   ) {
-    return this.service.create(dto, req.caller, query.accountId);
+    return this.service.create(dto, req.caller, query.accountId, key);
   }
 
   @Get()
@@ -48,8 +50,9 @@ export class WithdrawalOrderController {
     @Param('id') id: string,
     @Body() dto: ConfirmWithdrawalDto,
     @Req() req: Request & { caller: Caller },
+    @IdempotencyKey() key?: string,
   ) {
-    return this.service.confirm(id, dto, req.caller);
+    return this.service.confirm(id, dto, req.caller, key);
   }
 
   @Delete(':id')

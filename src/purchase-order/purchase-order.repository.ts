@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../common/idempotency/idempotency';
 import { NumeratorType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NumeratorRepository } from '../numerator/numerator.repository';
@@ -25,8 +26,8 @@ export class PurchaseOrderRepository {
    * One transaction: takes the next PURCHASE_ORDER number and writes the order with its lines.
    * If the write fails the number is given back with the rollback.
    */
-  create(accountId: string, dto: CreatePurchaseOrderDto, totals: PurchaseOrderTotals): Promise<PurchaseOrderDto> {
-    return this.prisma.$transaction(async (tx) => {
+  create(accountId: string, dto: CreatePurchaseOrderDto, totals: PurchaseOrderTotals, idem?: IdempotencyRequest): Promise<PurchaseOrderDto> {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       const orderNumber = await this.numerators.takeNext(accountId, NumeratorType.PURCHASE_ORDER, tx);
       const header = headerColumns(dto);
       return tx.purchaseOrder.create({
@@ -40,7 +41,7 @@ export class PurchaseOrderRepository {
         },
         select: PURCHASE_ORDER_SELECT,
       });
-    });
+    }));
   }
 
   findAll(accountId: string, orderNumber?: number): Promise<PurchaseOrderDto[]> {

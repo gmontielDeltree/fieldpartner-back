@@ -1,0 +1,16 @@
+# Nada de secretos ni artefactos locales en el contexto de la imagen.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+.git
+.github
+.gitea
+.claude
+bruno
+docs
+*.md
+docker-compose.yml*
+ERD.md

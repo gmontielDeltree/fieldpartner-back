@@ -29,7 +29,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request  = ctx.getRequest<Request>();
 
-    const { statusCode, code, message, errors, details } = this.normalize(exception);
+    const { statusCode, code, message, errors, details } = this.normalize(exception, request.method);
 
     // Log 5xx as errors, 4xx as warnings (expected business failures are noise at error level)
     if (statusCode >= 500) {
@@ -51,7 +51,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     response.status(statusCode).json(body);
   }
 
-  private normalize(exception: unknown): {
+  private normalize(exception: unknown, method?: string): {
     statusCode: number;
     code: string;
     message: string;
@@ -105,7 +105,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     // ── Prisma known request errors ───────────────────────────────────────────
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      return this.normalizePrismaError(exception);
+      return this.normalizePrismaError(exception, method);
     }
 
     // ── Prisma validation errors (schema mismatch, wrong types, etc.) ─────────
@@ -141,7 +141,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private normalizePrismaError(error: Prisma.PrismaClientKnownRequestError): {
+  private normalizePrismaError(error: Prisma.PrismaClientKnownRequestError, method?: string): {
     statusCode: number;
     code: string;
     message: string;
@@ -160,6 +160,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           message:    'Registro no encontrado',
         };
       case 'P2003': // Foreign key constraint violation
+        // On a DELETE the row is still referenced by others (FK RESTRICT): it is in use, not missing.
+        if (method === 'DELETE') {
+          return {
+            statusCode: HttpStatus.CONFLICT,
+            code:       BusinessErrorCode.RECORD_IN_USE,
+            message:    'No se puede borrar: hay otros registros que lo usan',
+          };
+        }
         return {
           statusCode: HttpStatus.BAD_REQUEST,
           code:       BusinessErrorCode.INVALID_REFERENCE,

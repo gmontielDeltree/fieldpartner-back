@@ -120,3 +120,46 @@ export function commitChanges(before: CommittedPart | null, after: CommittedPart
   changes.push({ ...after, deltaKg: D(after.kg) });
   return changes;
 }
+
+/**
+ * Committed kg of an edit that may also activate or withdraw the contract (decided 03-12-2026):
+ *   - active → active: `commitChanges` (the kg difference, moved if campaign / zafra / crop change);
+ *   - active → inactive: releases what is still committed and not delivered (kg − delivered, ≥ 0);
+ *     the delivered kg are not touched;
+ *   - inactive → active: commits again kg − delivered (≥ 0) on the contract's balance;
+ *   - inactive → inactive: nothing (a withdrawn contract commits nothing).
+ */
+export function activationChanges(
+  before: CommittedPart & { isActive: boolean },
+  after: CommittedPart & { isActive: boolean },
+  deliveredKg: Prisma.Decimal.Value,
+): CropCommitChange[] {
+  const pending = (kg: Prisma.Decimal.Value) => Prisma.Decimal.max(0, D(kg).minus(D(deliveredKg)));
+  const part = ({ campaignId, zafra, cropId }: CommittedPart) => ({ campaignId, zafra, cropId });
+  if (before.isActive && after.isActive) return commitChanges(before, after);
+  const kg = before.isActive ? pending(before.kg).negated() : after.isActive ? pending(after.kg) : D(0);
+  if (kg.isZero()) return [];
+  return [{ ...part(before.isActive ? before : after), deltaKg: kg }];
+}
+
+/**
+ * Campaign, zafra and crop of a contract with deliveries do not change (decided in the e2e of
+ * 2026-12): the delivered kg are in the balance of the documents' field exits (the original campaign
+ * + zafra + crop) and moving the contract would split its committed and delivered kg across two
+ * balances. 409 CONTRACT_HAS_DELIVERIES; without deliveries the whole contract moves.
+ */
+export function assertNotMovedWithDeliveries(
+  before: Omit<CommittedPart, 'kg'>,
+  after: Omit<CommittedPart, 'kg'>,
+  deliveredKg: Prisma.Decimal.Value,
+): void {
+  const moved =
+    before.campaignId !== after.campaignId || (before.zafra ?? '') !== (after.zafra ?? '') || before.cropId !== after.cropId;
+  if (!moved || D(deliveredKg).lte(0)) return;
+  throw new BusinessException(
+    BusinessErrorCode.CONTRACT_HAS_DELIVERIES,
+    'El contrato ya tiene entregas: no se le puede cambiar la campaña, la zafra ni el cultivo',
+    HttpStatus.CONFLICT,
+    { deliveredKg: D(deliveredKg).toNumber() },
+  );
+}

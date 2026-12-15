@@ -92,6 +92,11 @@ export interface ContractSaleCerealDto {
   deliveryDates: ContractDeliveryDateDto[];
   /** Kg delivered: the deposit certificate rows of the contract's transport documents. Not stored. */
   deliveredKg: number;
+  /**
+   * Kg delivered above the contract (deliveredKg − kg, ≥ 0). Over-delivery is not blocked (grain
+   * tolerances are a commercial decision): the back only reports it.
+   */
+  overDeliveredKg: number;
 }
 
 const num = (value: Prisma.Decimal | null): number | null => (value === null ? null : value.toNumber());
@@ -101,6 +106,7 @@ const day = (value: Date): string => value.toISOString().slice(0, 10);
 export const toContractSaleCerealDto = (row: ContractSaleCerealRow, deliveredKg = 0): ContractSaleCerealDto => ({
   ...row,
   deliveredKg,
+  overDeliveredKg: Math.max(0, new Prisma.Decimal(deliveredKg).minus(row.kg).toNumber()),
   contractDate: day(row.contractDate),
   brokerPercentage: num(row.brokerPercentage),
   brokerAmountValue: num(row.brokerAmountValue),
