@@ -38,6 +38,10 @@ jobs:
     name: Migraciones
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # El job corre en un contenedor y llega a Postgres por el nombre del servicio, sin publicar
+    # puertos en la máquina: así anda igual en GitHub y en el runner de Gitea QTSAgro-BR, donde
+    # el 5432 del servidor está ocupado (KAN-82). La imagen ya trae Node 22 y git.
+    container: node:22-bookworm
     services:
       postgres:
         image: postgis/postgis:16-3.5-alpine
@@ -45,23 +49,19 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: fieldpartner_ci
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fieldpartner_ci?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/fieldpartner_ci?schema=public
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # para comparar las migraciones con la rama base
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      # En el contenedor el checkout queda con otro dueño: sin esto git rechaza el repo.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm ci
       - name: Las migraciones de main no se tocan y las nuevas van al final
         if: github.event_name == 'pull_request'
@@ -70,7 +70,8 @@ jobs:
         run: npx prisma migrate deploy
       - name: Las migraciones reproducen schema.prisma
         run: npm run db:check-drift
+      # Con prisma db execute: la imagen de Node no trae psql.
       - name: seed.sql corre y es idempotente
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/fieldpartner_ci" -v ON_ERROR_STOP=1 -q -f prisma/seed.sql
-          psql "postgresql://postgres:postgres@localhost:5432/fieldpartner_ci" -v ON_ERROR_STOP=1 -q -f prisma/seed.sql
+          npx prisma db execute --schema prisma/schema.prisma --file prisma/seed.sql
+          npx prisma db execute --schema prisma/schema.prisma --file prisma/seed.sql

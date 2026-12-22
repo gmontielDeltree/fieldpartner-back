@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { Caller } from '../auth/roles.guard';
 import { LaborServiceService } from '../labor-service/labor-service.service';
@@ -137,6 +137,6 @@ describe('OriginDestinationService remove', () => {
       new Prisma.PrismaClientKnownRequestError('fk', { code: 'P2003', clientVersion: 'x' }),
     );
     const service = new OriginDestinationService(new OriginDestinationRepository(prisma as any));
-    await expect(service.remove('od-1', admin)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.remove('od-1', admin)).rejects.toMatchObject({ code: 'RECORD_IN_USE', status: 409 });
   });
 });

@@ -61,6 +61,8 @@ export class UsersRepository {
         role: true,
         state: true,
         licence: { select: { accountId: true } },
+        // Licenciador: the seat it administers (or administered, if released).
+        licenceSeat: { select: { seatNumber: true, status: true } },
       },
     });
   }

@@ -22,9 +22,15 @@ const orphan: Caller = { role: UserRole.USER, accountId: null };
 
 describe('account-scope', () => {
   describe('resolveTargetAccount', () => {
-    it('GENERAL_ADMIN must name the account', () => {
+    it('GENERAL_ADMIN without an account must name it', () => {
       expect(resolveTargetAccount(generalAdmin, 'acc-9')).toBe('acc-9');
       expect(() => resolveTargetAccount(generalAdmin)).toThrow(BadRequestException);
+    });
+
+    it('GENERAL_ADMIN with an account defaults to it and may still name another', () => {
+      const ownedAdmin: Caller = { role: UserRole.GENERAL_ADMIN, accountId: 'acc-7' };
+      expect(resolveTargetAccount(ownedAdmin)).toBe('acc-7');
+      expect(resolveTargetAccount(ownedAdmin, 'acc-9')).toBe('acc-9');
     });
 
     it.each([admin, user])('%p is forced to its own account', (caller) => {

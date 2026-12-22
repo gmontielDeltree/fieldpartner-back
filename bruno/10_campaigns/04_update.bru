@@ -20,3 +20,10 @@ body:json {
     "endDate": "2027-05-31"
   }
 }
+
+docs {
+  - Cerrar (state CLOSED) con labores PLANNED o SCHEDULED: 409 CAMPAIGN_HAS_PENDING_ACTIVITIES, details { planned, scheduled }.
+  - Una campana CLOSED no se reabre: 409 CAMPAIGN_CLOSED.
+  - Sacar de zafras una que usan ciclos o contratos de venta: 409 CAMPAIGN_ZAFRA_IN_USE,
+    details { zafras, cropCycles: [{ id, zafra, lotId }], saleContracts: [{ id, zafra, contractNumber }] }.
+}

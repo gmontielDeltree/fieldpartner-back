@@ -4,6 +4,9 @@ import { UsersService } from './users.service';
 import { UsersRepository } from './users.repository';
 import { UsersBusiness } from './businessLogic/users.business';
 import { Caller } from '../auth/roles.guard';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { CreateUserDto } from './dto/create-user.dto';
 
 describe('UsersService (role-scoped access)', () => {
   let service: UsersService;
@@ -110,6 +113,18 @@ describe('UsersService (role-scoped access)', () => {
     it('requires accountId when the caller is GENERAL_ADMIN', async () => {
       await expect(service.create(baseDto, generalAdmin)).rejects.toBeInstanceOf(BadRequestException);
       expect(cognito.registerAdminUser).not.toHaveBeenCalled();
+    });
+
+    it('stores and sends to Cognito the email trimmed and in lower case (the login looks it up that way)', async () => {
+      await service.create({ ...baseDto, email: '  New@Test.com ' }, accountAdmin);
+      expect(cognito.registerAdminUser.mock.calls[0][0].email).toBe('new@test.com');
+      expect(prisma.user.create.mock.calls[0][0].data.email).toBe('new@test.com');
+    });
+
+    it('the body: the email is trimmed and lower-cased before validation', async () => {
+      const dto = plainToInstance(CreateUserDto, { ...baseDto, email: ' New@Test.com ' });
+      expect(dto.email).toBe('new@test.com');
+      expect(await validate(dto)).toEqual([]);
     });
 
     it('deletes the Cognito user when the DB write fails (compensating action)', async () => {

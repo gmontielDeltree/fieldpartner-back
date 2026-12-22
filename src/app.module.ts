@@ -41,12 +41,17 @@ import { CampaignExpenseModule } from './campaign-expense/campaign-expense.modul
 import { ActivityModule } from './activity/activity.module';
 import { FieldNoteModule } from './field-note/field-note.module';
 import { SoilAnalysisModule } from './soil-analysis/soil-analysis.module';
+import { CooperativeCatalogModule } from './cooperative-catalog/cooperative-catalog.module';
+import { LicenceAssignmentModule } from './licence-assignment/licence-assignment.module';
 import { LicenceTypeModule } from './licence-type/licence-type.module';
 import { SystemModule } from './system/system.module';
 import { FeatureModuleModule } from './feature-module/feature-module.module';
 import { MenuModuleModule } from './menu-module/menu-module.module';
 import { TypeDeviceModule } from './type-device/type-device.module';
 import { UsersModule } from './users/users.module';
+import { HealthModule } from './health/health.module';
+import { ZipCodeModule } from './zip-code/zip-code.module';
+import { LicenceSeatModule } from './licence-seat/licence-seat.module';
 
 @Module({
   imports: [
@@ -94,12 +99,17 @@ import { UsersModule } from './users/users.module';
     ActivityModule,
     FieldNoteModule,
     SoilAnalysisModule,
+    CooperativeCatalogModule,
+    LicenceAssignmentModule,
     LicenceTypeModule,
     SystemModule,
     FeatureModuleModule,
     MenuModuleModule,
     TypeDeviceModule,
     UsersModule,
+    HealthModule,
+    ZipCodeModule,
+    LicenceSeatModule,
   ],
   providers: [
     // Rate limiting runs first, before authentication, so floods on public

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  activationChanges,
   assertDeliveriesWithin,
   commitChanges,
   contractAmounts,
@@ -70,5 +71,15 @@ describe('contract-sale-cereal rules (KAN-73)', () => {
       ['c2', '2026', 1200],
     ]);
     expect(commitChanges(null, { campaignId: 'c1', zafra: '', cropId: 'soja', kg: 5 }).map((c) => Number(c.deltaKg))).toEqual([5]);
+  });
+
+  it('activation: withdraw releases kg − delivered (never negative), reactivate commits it again, inactive commits nothing', () => {
+    const part = { campaignId: 'c1', zafra: '', cropId: 'soja', kg: 1000 };
+    const kgOf = (changes: { deltaKg: unknown }[]) => changes.map((c) => Number(c.deltaKg));
+    expect(kgOf(activationChanges({ ...part, isActive: true }, { ...part, isActive: false }, 250))).toEqual([-750]);
+    expect(activationChanges({ ...part, isActive: true }, { ...part, isActive: false }, 5000)).toEqual([]);
+    expect(kgOf(activationChanges({ ...part, isActive: false }, { ...part, kg: 1200, isActive: true }, 250))).toEqual([950]);
+    expect(activationChanges({ ...part, isActive: false }, { ...part, isActive: false }, 0)).toEqual([]);
+    expect(kgOf(activationChanges({ ...part, isActive: true }, { ...part, kg: 1500, isActive: true }, 0))).toEqual([-1000, 1500]);
   });
 });

@@ -22,6 +22,27 @@ export enum BusinessErrorCode {
   ACCOUNT_SUSPENDED          = 'ACCOUNT_SUSPENDED',
   ACCOUNT_NOT_FOUND          = 'ACCOUNT_NOT_FOUND',
   ACCOUNT_CHANNEL_NOT_ALLOWED = 'ACCOUNT_CHANNEL_NOT_ALLOWED',
+  /** The account status change is not in the allowed table (CANCELLED is terminal, nobody goes back to PENDING). */
+  INVALID_ACCOUNT_STATE_TRANSITION = 'INVALID_ACCOUNT_STATE_TRANSITION',
+  /** The account is CANCELLED (terminal): its licence can no longer change. */
+  ACCOUNT_CANCELLED          = 'ACCOUNT_CANCELLED',
+  /** KAN-74/60: the operation is only for a cooperative (Cat B/C account, the licensor). */
+  ACCOUNT_NOT_COOPERATIVE    = 'ACCOUNT_NOT_COOPERATIVE',
+
+  // ── Licence assignments (KAN-60) ──────────────────────────────────────────
+  /** The seat number is outside 1…amountLicencesAllowed of the cooperative's licence. */
+  SEAT_OUT_OF_RANGE          = 'SEAT_OUT_OF_RANGE',
+  /** The seat already has a producer: release it first. */
+  SEAT_ALREADY_ASSIGNED      = 'SEAT_ALREADY_ASSIGNED',
+  /** Editing or releasing a seat with no producer. */
+  SEAT_NOT_ASSIGNED          = 'SEAT_NOT_ASSIGNED',
+  /** The cooperative has no active licence to assign seats from. */
+  LICENCE_NOT_ACTIVE         = 'LICENCE_NOT_ACTIVE',
+  /**
+   * V3/V5: the hectares would exceed the maximum (the cooperative's licensable hectares, or the
+   * producer's allowed hectares). `details`: { maxHectares, usedHectares, requestedHectares }.
+   */
+  HECTARE_LIMIT_EXCEEDED     = 'HECTARE_LIMIT_EXCEEDED',
 
   // ── User / Registration ───────────────────────────────────────────────────
   USER_NOT_FOUND             = 'USER_NOT_FOUND',
@@ -36,6 +57,18 @@ export enum BusinessErrorCode {
   // ── Licence ───────────────────────────────────────────────────────────────
   LICENCE_EXPIRED            = 'LICENCE_EXPIRED',
   LICENCE_LIMIT_EXCEEDED     = 'LICENCE_LIMIT_EXCEEDED',
+  /** Licenciador: releasing a seat that is not assigned. */
+  LICENCE_SEAT_NOT_ASSIGNED  = 'LICENCE_SEAT_NOT_ASSIGNED',
+  /** Licenciador: the seat changed while it was being assigned (another assignment won). */
+  LICENCE_SEAT_CHANGED       = 'LICENCE_SEAT_CHANGED',
+  /** Licenciador: the user administers a seat; its state is changed from the licenciador (assign/release). */
+  LICENCE_SEAT_ADMIN         = 'LICENCE_SEAT_ADMIN',
+  /** Stored licence status change not allowed (ACTIVE ↔ SUSPENDED, ACTIVE ↔ INACTIVE). */
+  INVALID_LICENCE_STATE_TRANSITION = 'INVALID_LICENCE_STATE_TRANSITION',
+  /** The new end date is not after today, or not after the start date. */
+  LICENCE_END_DATE_INVALID   = 'LICENCE_END_DATE_INVALID',
+  /** Fewer seats than the users that already hold one (ACTIVE). */
+  LICENCE_SEATS_IN_USE       = 'LICENCE_SEATS_IN_USE',
 
   // ── Fields / lots (KAN-65) ────────────────────────────────────────────────
   GEOMETRY_INVALID           = 'GEOMETRY_INVALID',
@@ -59,6 +92,8 @@ export enum BusinessErrorCode {
   WITHDRAWAL_EXCEEDS_PENDING = 'WITHDRAWAL_EXCEEDS_PENDING',
   /** The order is already completed: nothing left to withdraw. */
   WITHDRAWAL_ORDER_COMPLETED = 'WITHDRAWAL_ORDER_COMPLETED',
+  /** The order is the reservation of a scheduled labor: it is managed from the labor (KAN-76). */
+  WITHDRAWAL_ORDER_OF_ACTIVITY = 'WITHDRAWAL_ORDER_OF_ACTIVITY',
 
   // ── Field exits (KAN-72) ──────────────────────────────────────────────────
   /** The campaign has zafras and the exit does not say which one. */
@@ -73,6 +108,8 @@ export enum BusinessErrorCode {
   // ── Cereal sale contracts (KAN-73) ────────────────────────────────────────
   /** The delivery dates of a sale contract add up to more kg than the contract. */
   DELIVERY_EXCEEDS_CONTRACT  = 'DELIVERY_EXCEEDS_CONTRACT',
+  /** The contract already has deliveries: its campaign, zafra and crop no longer change. */
+  CONTRACT_HAS_DELIVERIES    = 'CONTRACT_HAS_DELIVERIES',
 
   // ── Transport documents (KAN-73) ──────────────────────────────────────────
   /** The transport document is in a deposit certificate (DELIVERED): it can no longer change. */
@@ -81,6 +118,10 @@ export enum BusinessErrorCode {
   // ── Campaign expenses (KAN-73) ────────────────────────────────────────────
   /** The campaign is CLOSED: its expenses can no longer be created, edited or deleted. */
   CAMPAIGN_CLOSED            = 'CAMPAIGN_CLOSED',
+  /** The campaign still has PLANNED or SCHEDULED labors: it cannot be closed (front rule, KAN-76). */
+  CAMPAIGN_HAS_PENDING_ACTIVITIES = 'CAMPAIGN_HAS_PENDING_ACTIVITIES',
+  /** A zafra removed from the campaign is still used by crop cycles or sale contracts. */
+  CAMPAIGN_ZAFRA_IN_USE      = 'CAMPAIGN_ZAFRA_IN_USE',
 
   // ── Activities and crop cycles (KAN-76) ───────────────────────────────────
   /** The cycle's dates overlap another cycle of the same lot in the campaign. */
@@ -106,9 +147,15 @@ export enum BusinessErrorCode {
   INVALID_COUNTRY_CODE       = 'INVALID_COUNTRY_CODE',
   RECORD_NOT_FOUND           = 'RECORD_NOT_FOUND',
   DUPLICATE_ENTRY            = 'DUPLICATE_ENTRY',
+  /** Deleting a record that other records still use (FK RESTRICT): 409, nothing is deleted. */
+  RECORD_IN_USE              = 'RECORD_IN_USE',
+  /** Deleting a global catalog entry (country, crop, input type…) that data still uses: 409. */
+  CATALOG_IN_USE             = 'CATALOG_IN_USE',
   INVALID_REFERENCE          = 'INVALID_REFERENCE',
   VALIDATION_ERROR           = 'VALIDATION_ERROR',
   INTERNAL_ERROR             = 'INTERNAL_ERROR',
+  /** The same Idempotency-Key was used before for another request body. */
+  IDEMPOTENCY_KEY_REUSED     = 'IDEMPOTENCY_KEY_REUSED',
 }
 
 /**

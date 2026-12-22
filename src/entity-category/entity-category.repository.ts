@@ -24,6 +24,15 @@ export class EntityCategoryRepository {
     return this.prisma.entityCategory.update({ select: ENTITY_CATEGORY_SELECT, where: { id }, data: dto });
   }
 
+  /** Whether a third party (`categories`) or a transport document still uses the code. */
+  async isCodeInUse(code: string): Promise<boolean> {
+    const [socialEntities, transportDocuments] = await Promise.all([
+      this.prisma.socialEntity.count({ where: { categories: { has: code } } }),
+      this.prisma.transportDocument.count({ where: { entityCategoryCode: code } }),
+    ]);
+    return socialEntities + transportDocuments > 0;
+  }
+
   remove(id: string) {
     return this.prisma.entityCategory.delete({ select: ENTITY_CATEGORY_SELECT, where: { id } });
   }

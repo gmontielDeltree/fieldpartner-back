@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { idempotencyOf } from '../common/idempotency/idempotency';
 import { Caller } from '../auth/roles.guard';
 import { resolveTargetAccount } from '../auth/account-scope';
 import { StockBusiness } from './businessLogic/stock.business';
@@ -57,16 +58,19 @@ export class StockService {
     return [...summary.values()];
   }
 
-  move(caller: Caller, dto: CreateStockMovementDto, accountId?: string): Promise<StockOperationDto> {
-    return this.business.move(resolveTargetAccount(caller, accountId), caller.id ?? null, dto);
+  move(caller: Caller, dto: CreateStockMovementDto, accountId?: string, idempotencyKey?: string): Promise<StockOperationDto> {
+    const idem = idempotencyOf(idempotencyKey, 'POST /stock-movements', dto);
+    return this.business.move(resolveTargetAccount(caller, accountId), caller.id ?? null, dto, idem);
   }
 
-  transfer(caller: Caller, dto: CreateStockTransferDto, accountId?: string): Promise<StockOperationDto> {
-    return this.business.transfer(resolveTargetAccount(caller, accountId), caller.id ?? null, dto);
+  transfer(caller: Caller, dto: CreateStockTransferDto, accountId?: string, idempotencyKey?: string): Promise<StockOperationDto> {
+    const idem = idempotencyOf(idempotencyKey, 'POST /stock-movements/transfer', dto);
+    return this.business.transfer(resolveTargetAccount(caller, accountId), caller.id ?? null, dto, idem);
   }
 
-  transform(caller: Caller, dto: CreateStockTransformationDto, accountId?: string): Promise<StockOperationDto> {
-    return this.business.transform(resolveTargetAccount(caller, accountId), caller.id ?? null, dto);
+  transform(caller: Caller, dto: CreateStockTransformationDto, accountId?: string, idempotencyKey?: string): Promise<StockOperationDto> {
+    const idem = idempotencyOf(idempotencyKey, 'POST /stock-movements/transformation', dto);
+    return this.business.transform(resolveTargetAccount(caller, accountId), caller.id ?? null, dto, idem);
   }
 
   reserve(caller: Caller, dto: CreateStockReservationsDto, accountId?: string): Promise<StockOperationDto> {

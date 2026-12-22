@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { InOutDirection, Prisma, StockItemType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
@@ -43,6 +44,11 @@ export interface CropCommitChange {
   deltaKg: number | Prisma.Decimal;
 }
 
+/** Delivered grain (`deltaKg`) and the part of it that fulfils its contract's commitment. */
+export interface CropDeliveryChange extends CropCommitChange {
+  releaseKg: number | Prisma.Decimal;
+}
+
 const cropBalanceKeyText = (key: CropBalanceKey) => [key.campaignId, key.zafra, key.cropId].join('|');
 
 /** A change on one balance row: what moves and the movement it leaves. */
@@ -83,7 +89,7 @@ export class StockBusiness {
   ) {}
 
   /** One inflow or outflow. */
-  move(accountId: string, userId: string | null, dto: CreateStockMovementDto): Promise<StockOperationDto> {
+  move(accountId: string, userId: string | null, dto: CreateStockMovementDto, idem?: IdempotencyRequest): Promise<StockOperationDto> {
     const change: PlannedChange = {
       key: stockKeyOf(dto),
       direction: dto.direction,
@@ -94,14 +100,14 @@ export class StockBusiness {
       fieldId: dto.fieldId,
       lotId: dto.lotId,
     };
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       await this.assertOrigin(accountId, dto.fieldId, dto.lotId, tx);
       return this.apply(accountId, userId, [change], dto.info, null, tx);
-    });
+    }));
   }
 
   /** Both legs of a transfer: out of `from`, into `to`. */
-  transfer(accountId: string, userId: string | null, dto: CreateStockTransferDto): Promise<StockOperationDto> {
+  transfer(accountId: string, userId: string | null, dto: CreateStockTransferDto, idem?: IdempotencyRequest): Promise<StockOperationDto> {
     assertDifferentLocation(dto.from, dto.to);
     const item: Omit<StockLineInput, 'depositId' | 'location'> = {
       itemType: dto.itemType,
@@ -118,11 +124,18 @@ export class StockBusiness {
       unitMeasurement: dto.unitMeasurement,
     });
     const changes = [leg(dto.from, InOutDirection.OUT), leg(dto.to, InOutDirection.IN)];
-    return this.prisma.$transaction((tx) => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx));
+    return this.prisma.$transaction((tx) =>
+      runIdempotent(tx, accountId, idem, () => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx)),
+    );
   }
 
   /** Consumes the origins and produces the destinations, all or nothing. */
-  transform(accountId: string, userId: string | null, dto: CreateStockTransformationDto): Promise<StockOperationDto> {
+  transform(
+    accountId: string,
+    userId: string | null,
+    dto: CreateStockTransformationDto,
+    idem?: IdempotencyRequest,
+  ): Promise<StockOperationDto> {
     const changes: PlannedChange[] = [
       ...dto.origins.map((line) => ({ line, direction: InOutDirection.OUT })),
       ...dto.destinations.map((line) => ({ line, direction: InOutDirection.IN })),
@@ -132,7 +145,9 @@ export class StockBusiness {
       amount: line.amount,
       unitMeasurement: line.unitMeasurement,
     }));
-    return this.prisma.$transaction((tx) => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx));
+    return this.prisma.$transaction((tx) =>
+      runIdempotent(tx, accountId, idem, () => this.apply(accountId, userId, changes, dto.info, randomUUID(), tx)),
+    );
   }
 
   /** Reserves (or releases) stock for withdrawal orders and planned activities. No movement. */
@@ -186,11 +201,28 @@ export class StockBusiness {
 
   /**
    * Delivered grain of deposit certificates (KAN-73), inside the caller's transaction: each change
-   * adds kg to the delivered amount of its campaign + zafra + crop and leaves the committed amount
-   * (never below zero). Same order and grouping as `commitCropWithin`.
+   * adds `deltaKg` to the delivered amount of its campaign + zafra + crop and takes `releaseKg` (what
+   * its contract still had pending, worked out by the caller) out of the committed amount, never
+   * below zero. Same order and grouping as `commitCropWithin`.
    */
-  async deliverCropWithin(tx: Tx, accountId: string, changes: CropCommitChange[]): Promise<void> {
-    await this.changeCropBalancesWithin(tx, accountId, changes, deliverCrop);
+  async deliverCropWithin(tx: Tx, accountId: string, changes: CropDeliveryChange[]): Promise<void> {
+    const byKey = new Map<string, { key: CropBalanceKey; kg: Prisma.Decimal; release: Prisma.Decimal }>();
+    for (const change of changes) {
+      const key = { campaignId: change.campaignId, zafra: (change.zafra ?? '').trim(), cropId: change.cropId };
+      const text = cropBalanceKeyText(key);
+      const current = byKey.get(text) ?? { key, kg: toDecimal(0), release: toDecimal(0) };
+      byKey.set(text, {
+        key,
+        kg: current.kg.plus(toDecimal(change.deltaKg)),
+        release: current.release.plus(toDecimal(change.releaseKg)),
+      });
+    }
+    const ordered = [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [, { key, kg, release }] of ordered) {
+      if (kg.isZero() && release.isZero()) continue;
+      const { id, ...amounts } = await this.stocks.lockCropBalance(accountId, key, tx);
+      await this.stocks.updateCropBalance(id, deliverCrop(amounts, kg, release), tx);
+    }
   }
 
   // ── internals ─────────────────────────────────────────────────────────────

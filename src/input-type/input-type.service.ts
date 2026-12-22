@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessErrorCode } from '../common/exceptions/business.exception';
+import { deleteUnlessInUse } from '../common/exceptions/in-use';
 import { InputTypeRepository } from './input-type.repository';
 import { CreateInputTypeDto } from './dto/create-input-type.dto';
 import { UpdateInputTypeDto } from './dto/update-input-type.dto';
@@ -28,6 +30,10 @@ export class InputTypeService {
 
   async remove(id: number) {
     await this.findOne(id);
-    return this.inputTypeRepository.remove(id);
+    return deleteUnlessInUse(
+      () => this.inputTypeRepository.remove(id),
+      'No se puede borrar el tipo de insumo: lo usan insumos',
+      BusinessErrorCode.CATALOG_IN_USE,
+    );
   }
 }

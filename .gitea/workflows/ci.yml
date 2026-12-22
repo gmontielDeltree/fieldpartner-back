@@ -1,0 +1,80 @@
+# CI del back en Gitea QTSAgro-BR (KAN-82). Es el mismo de .github/workflows/ci.yml (KAN-80),
+# adaptado al runner de Gitea: cuando existe .gitea/workflows/, Gitea no corre .github/workflows/.
+#
+# Diferencias con el de GitHub:
+# - El servicio de Postgres NO publica puertos (el 5432 del servidor está ocupado): el job corre
+#   en un contenedor y llega a la base por el nombre del servicio, `postgres`.
+# - El seed corre con `prisma db execute` (la imagen del runner no trae psql).
+# - Corre en los push a develop y test, y en los PR a develop, test y main. El despliegue lo
+#   pide desplegar.yml por separado; este CI no lo frena.
+name: CI
+
+on:
+  push:
+    branches: [develop, test]
+  pull_request:
+    branches: [develop, test, main]
+
+concurrency:
+  group: ci-${{ gitea.ref }}
+  cancel-in-progress: true
+
+env:
+  # `prisma generate` sin el diagrama ERD (necesita un navegador headless).
+  DISABLE_ERD: 'true'
+
+jobs:
+  build-test-lint:
+    name: Build, tests y lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npm run build
+      - name: Lint (sin --fix, 0 warnings)
+        run: npm run lint:check
+      - run: npm test -- --ci
+
+  migrations:
+    name: Migraciones
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fieldpartner_ci
+        # Sin `ports:` a propósito (ver arriba).
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/fieldpartner_ci?schema=public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # para comparar las migraciones con la rama base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Las migraciones de la rama base no se tocan y las nuevas van al final
+        if: gitea.event_name == 'pull_request'
+        run: npm run db:check-migrations -- origin/${{ gitea.base_ref }}
+      - name: Todas las migraciones sobre una base vacía
+        run: npx prisma migrate deploy
+      - name: Las migraciones reproducen schema.prisma
+        run: npm run db:check-drift
+      - name: seed.sql corre y es idempotente
+        run: |
+          npx prisma db execute --schema prisma/schema.prisma --file prisma/seed.sql
+          npx prisma db execute --schema prisma/schema.prisma --file prisma/seed.sql

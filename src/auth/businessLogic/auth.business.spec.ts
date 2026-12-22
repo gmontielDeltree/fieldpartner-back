@@ -32,6 +32,7 @@ describe('AuthBusiness (KAN-66)', () => {
     currency: null,
     licenceId: 'lic-1',
     menuPermissions: [{ menuModuleId: 3 }, { menuModuleId: 7 }],
+    licenceSeat: null,
     ...over,
     licence: {
       status: 'ACTIVE',
@@ -56,8 +57,14 @@ describe('AuthBusiness (KAN-66)', () => {
     activeSessionId: 'sess-current',
     role: 'USER',
     state: 'ACTIVE',
-    licence: { account: { status: 'ACTIVE' } },
     ...over,
+    licence: {
+      status: 'ACTIVE',
+      startDate: new Date(Date.now() - 30 * DAY),
+      endDate: new Date(Date.now() + 30 * DAY),
+      ...over.licence,
+      account: { status: 'ACTIVE', category: 'A', ...over.licence?.account },
+    },
   });
 
   const codeOf = async (promise: Promise<unknown>) => {
@@ -175,6 +182,21 @@ describe('AuthBusiness (KAN-66)', () => {
       });
     });
 
+    it.each(['PENDING', 'INACTIVE', 'SUSPENDED', 'CANCELLED'])('rejects a %s account (403 ACCOUNT_INACTIVE), without activating the user', async (status) => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', account: { status } }));
+      expect(await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).toEqual({
+        code: 'ACCOUNT_INACTIVE',
+        status: 403,
+      });
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+    });
+
+    it.each(['INACTIVE', 'EXPIRED'])('fieldpartner_front rejects a %s licence and the PENDING user stays PENDING', async (status) => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', licence: { status } }));
+      expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).code).toBe('LICENCE_EXPIRED');
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+    });
+
     it('rejects an account that is not ACTIVE', async () => {
       repo.findLoginUser.mockResolvedValue(loginUser({ account: { status: 'SUSPENDED' } }));
       expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.FieldpartnerFront))).code).toBe(
@@ -201,6 +223,31 @@ describe('AuthBusiness (KAN-66)', () => {
       expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront))).code).toBe(
         'ACCOUNT_CHANNEL_NOT_ALLOWED',
       );
+    });
+
+    it('licence_front: lets the ADMIN of a Cat B/C account in, activating it without touching seats', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', account: { category: 'C' } }));
+      const response = await business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront);
+      expect(response.user.accountId).toBe('acc-1');
+      expect(repo.lockLicence).not.toHaveBeenCalled();
+      expect(repo.recordLogin).toHaveBeenCalledWith('usr-1', { activate: true });
+    });
+
+    it('licence_front: lets a USER of a Cat B/C account in (KAN-60: every user of the cooperative reads)', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ role: 'USER', account: { category: 'B' } }));
+      const response = await business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront);
+      expect(response.user.role).toBe('USER');
+      expect(repo.recordLogin).toHaveBeenCalled();
+    });
+
+    it('licence_front: rejects the administrator of a seat of /licence-seats (a licensee inside the account)', async () => {
+      repo.findLoginUser.mockResolvedValue(
+        loginUser({ role: 'USER', account: { category: 'B' }, licenceSeat: { id: 'seat-1' } }),
+      );
+      expect((await codeOf(business.completeLogin('owner@test.com', tokens(), Channel.LicenceFront))).code).toBe(
+        'ACCOUNT_CHANNEL_NOT_ALLOWED',
+      );
+      expect(repo.recordLogin).not.toHaveBeenCalled();
     });
   });
 
@@ -248,6 +295,78 @@ describe('AuthBusiness (KAN-66)', () => {
     it('a user that only exists in Cognito passes (the RolesGuard decides)', async () => {
       repo.findSessionState.mockResolvedValue(null);
       await expect(business.assertCurrentSession('cog-x', 'sess-old', Channel.FieldpartnerFront)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('licence per request and on renewal (same rule as the login)', () => {
+    it.each([
+      ['SUSPENDED', { status: 'SUSPENDED' }],
+      ['INACTIVE', { status: 'INACTIVE' }],
+      ['expired', { endDate: new Date(Date.now() - 2 * DAY) }],
+      ['not yet in force', { startDate: new Date(Date.now() + 2 * DAY) }],
+    ])('fieldpartner_front: a %s licence ends the open session (401 LICENCE_EXPIRED)', async (_, licence) => {
+      repo.findSessionState.mockResolvedValue(sessionState({ licence }));
+      expect(await codeOf(business.assertCurrentSession('cog-1', 'sess-current', Channel.FieldpartnerFront))).toEqual({
+        code: 'LICENCE_EXPIRED',
+        status: 401,
+      });
+    });
+
+    it('the end date counts as a whole day', async () => {
+      repo.findSessionState.mockResolvedValue(sessionState({ licence: { endDate: new Date(Date.now() - DAY / 2) } }));
+      await expect(business.assertCurrentSession('cog-1', 'sess-current', Channel.FieldpartnerFront)).resolves.toBeUndefined();
+    });
+
+    it('backoffice and licence_front do not check the licence (the login does not either)', async () => {
+      repo.findSessionState.mockResolvedValue(sessionState({ licence: { status: 'SUSPENDED' } }));
+      await expect(business.assertCurrentSession('cog-1', 'sess-current', Channel.Backoffice)).resolves.toBeUndefined();
+      await expect(business.assertCurrentSession('cog-1', 'sess-current', Channel.LicenceFront)).resolves.toBeUndefined();
+    });
+
+    it('shared app client: applies to users of a Cat A account, not to a GENERAL_ADMIN nor to Cat B/C', async () => {
+      repo.findSessionState.mockResolvedValue(sessionState({ licence: { status: 'SUSPENDED' } }));
+      expect((await codeOf(business.assertCurrentSession('cog-1', 'sess-current', undefined))).code).toBe('LICENCE_EXPIRED');
+      repo.findSessionState.mockResolvedValue(sessionState({ role: 'GENERAL_ADMIN', licence: { status: 'SUSPENDED' } }));
+      await expect(business.assertCurrentSession('cog-1', 'sess-current', undefined)).resolves.toBeUndefined();
+      repo.findSessionState.mockResolvedValue(
+        sessionState({ role: 'ADMIN', licence: { status: 'SUSPENDED', account: { category: 'B' } } }),
+      );
+      await expect(business.assertCurrentSession('cog-1', 'sess-current', undefined)).resolves.toBeUndefined();
+    });
+
+    it('refresh: a front token whose licence was suspended cannot renew', async () => {
+      clients.channelOf.mockReturnValue(Channel.FieldpartnerFront);
+      repo.findSessionState.mockResolvedValue(sessionState({ licence: { status: 'SUSPENDED' } }));
+      const renewed = tokens({ sub: 'cog-1', origin_jti: 'sess-current', client_id: 'front-client' });
+      expect(await codeOf(business.assertRenewable(renewed))).toEqual({ code: 'LICENCE_EXPIRED', status: 401 });
+    });
+  });
+
+  describe('assertCanCompleteLogin (first login, before the new password is saved)', () => {
+    it('a user that may log in passes, without writing anything', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING' }));
+      await expect(business.assertCanCompleteLogin('owner@test.com', Channel.FieldpartnerFront)).resolves.toBeUndefined();
+      expect(repo.recordLogin).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an account that is not ACTIVE', { account: { status: 'INACTIVE' } }, Channel.FieldpartnerFront, 'ACCOUNT_INACTIVE'],
+      ['a Cat A account in licence_front', {}, Channel.LicenceFront, 'ACCOUNT_CHANNEL_NOT_ALLOWED'],
+      ['a non GENERAL_ADMIN in the backoffice', { role: 'USER' }, Channel.Backoffice, 'ACCOUNT_CHANNEL_NOT_ALLOWED'],
+      ['a blocked user', { state: 'INACTIVE' }, Channel.FieldpartnerFront, 'USER_INACTIVE'],
+      ['a suspended licence', { licence: { status: 'SUSPENDED' } }, Channel.FieldpartnerFront, 'LICENCE_EXPIRED'],
+    ])('rejects %s (403), as the login would', async (_, over, channel, code) => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', ...over }));
+      expect(await codeOf(business.assertCanCompleteLogin('owner@test.com', channel))).toEqual({ code, status: 403 });
+    });
+
+    it('fieldpartner_front: a PENDING user without a free seat is rejected before choosing its password', async () => {
+      repo.findLoginUser.mockResolvedValue(loginUser({ state: 'PENDING', licence: { activeUsersAllowed: 1 } }));
+      repo.countActiveUsers.mockResolvedValue(1);
+      expect((await codeOf(business.assertCanCompleteLogin('owner@test.com', Channel.FieldpartnerFront))).code).toBe(
+        'LICENCE_LIMIT_EXCEEDED',
+      );
     });
   });
 

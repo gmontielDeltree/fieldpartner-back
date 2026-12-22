@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { idempotencyOf } from '../common/idempotency/idempotency';
 import { Caller } from '../auth/roles.guard';
 import { accountFilter, resolveTargetAccount } from '../auth/account-scope';
 import { PurchaseOrderRepository } from './purchase-order.repository';
@@ -16,11 +17,11 @@ import { computeTotals } from './businessLogic/purchase-order-data';
 export class PurchaseOrderService {
   constructor(private readonly repository: PurchaseOrderRepository) {}
 
-  async create(dto: CreatePurchaseOrderDto, caller: Caller, accountId?: string): Promise<PurchaseOrderDto> {
+  async create(dto: CreatePurchaseOrderDto, caller: Caller, accountId?: string, idempotencyKey?: string): Promise<PurchaseOrderDto> {
     const target = resolveTargetAccount(caller, accountId);
     await this.assertReferences(target, dto.businessId, dto.items);
     const totals = computeTotals(dto.items, dto.taxPercentage ?? 0, dto.otherPercentage ?? 0);
-    return this.repository.create(target, dto, totals);
+    return this.repository.create(target, dto, totals, idempotencyOf(idempotencyKey, 'POST /purchase-orders', dto));
   }
 
   findAll(caller: Caller, accountId?: string, orderNumber?: number): Promise<PurchaseOrderDto[]> {

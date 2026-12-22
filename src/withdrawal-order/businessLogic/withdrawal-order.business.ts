@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { IdempotencyRequest, runIdempotent } from '../../common/idempotency/idempotency';
 import { InOutDirection, NumeratorType, Prisma, StockItemType, WithdrawalState } from '@prisma/client';
 import { BusinessErrorCode, BusinessException } from '../../common/exceptions/business.exception';
 import { NumeratorRepository } from '../../numerator/numerator.repository';
@@ -51,8 +52,8 @@ export class WithdrawalOrderBusiness {
     private readonly stocks: StockRepository,
   ) {}
 
-  create(accountId: string, dto: CreateWithdrawalOrderDto): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction((tx) => this.createWithin(tx, accountId, dto));
+  create(accountId: string, dto: CreateWithdrawalOrderDto, idem?: IdempotencyRequest): Promise<WithdrawalOrderRow> {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, () => this.createWithin(tx, accountId, dto)));
   }
 
   /** Same as `create`, inside the caller's transaction (a scheduled labor, KAN-76). */
@@ -106,8 +107,8 @@ export class WithdrawalOrderBusiness {
   }
 
   /** `orderId` already scoped to the caller's account by the service. */
-  confirm(orderId: string, accountId: string, userId: string | null, dto: ConfirmWithdrawalDto): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction(async (tx) => {
+  confirm(orderId: string, accountId: string, userId: string | null, dto: ConfirmWithdrawalDto, idem?: IdempotencyRequest): Promise<WithdrawalOrderRow> {
+    return this.prisma.$transaction((tx) => runIdempotent(tx, accountId, idem, async () => {
       await this.orders.lockOrder(orderId, tx);
       const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
       if (order.state === WithdrawalState.COMPLETED) {
@@ -123,7 +124,16 @@ export class WithdrawalOrderBusiness {
         return amount ? [{ item, amount }] : [];
       });
 
-      if (!dto.skipStock) {
+      if (dto.skipStock) {
+        // No movement, but the reservation of what is withdrawn is released (as `completeWithin`
+        // does): otherwise it stays reserved with no pending line to ever release it.
+        const releases: { key: StockKey; delta: number }[] = [];
+        for (const { item, amount } of planned) {
+          const key = await this.stocks.findMatchingSupplyStock(accountId, { ...item, campaignId: order.campaignId }, tx);
+          if (key) releases.push({ key, delta: -amount.toNumber() });
+        }
+        if (releases.length) await this.stock.reserveWithin(tx, accountId, releases);
+      } else {
         const movementType = await this.stocks.movementTypeByName(WITHDRAWAL_MOVEMENT_TYPE, tx);
         if (!movementType) throw invalidReference(`El tipo de movimiento "${WITHDRAWAL_MOVEMENT_TYPE}"`);
         const inputIds = [...new Set(planned.map(({ item }) => item.inputId))];
@@ -163,12 +173,35 @@ export class WithdrawalOrderBusiness {
       );
       await this.orders.setState(order.id, stateOf(finalItems), tx);
       return (await this.orders.findOne(order.id, accountId, tx)) as WithdrawalOrderRow;
-    });
+    }));
   }
 
-  /** Releases what each line still had reserved and deletes the order. */
+  /**
+   * DELETE /withdrawal-orders/:id: releases what each line still had reserved and deletes the order.
+   * Not a COMPLETED order (its stock already went out: 409 WITHDRAWAL_ORDER_COMPLETED) nor the
+   * reservation of a labor (409 WITHDRAWAL_ORDER_OF_ACTIVITY: it is released by unscheduling or
+   * deleting the labor, which calls `removeWithin`).
+   */
   remove(orderId: string, accountId: string): Promise<WithdrawalOrderRow> {
-    return this.prisma.$transaction((tx) => this.removeWithin(tx, accountId, orderId));
+    return this.prisma.$transaction(async (tx) => {
+      await this.orders.lockOrder(orderId, tx);
+      const order = (await this.orders.findOne(orderId, accountId, tx)) as WithdrawalOrderRow;
+      if (order.state === WithdrawalState.COMPLETED) {
+        throw new BusinessException(
+          BusinessErrorCode.WITHDRAWAL_ORDER_COMPLETED,
+          `La orden de retiro N° ${order.orderNumber} está completada: no se borra (el stock ya salió)`,
+          HttpStatus.CONFLICT,
+        );
+      }
+      if (await this.orders.isActivityReservation(order.id, tx)) {
+        throw new BusinessException(
+          BusinessErrorCode.WITHDRAWAL_ORDER_OF_ACTIVITY,
+          `La orden de retiro N° ${order.orderNumber} es la reserva de una labor programada: se libera desprogramando o borrando la labor`,
+          HttpStatus.CONFLICT,
+        );
+      }
+      return this.removeWithin(tx, accountId, orderId);
+    });
   }
 
   /** Same as `remove`, inside the caller's transaction (a scheduled labor, KAN-76). */

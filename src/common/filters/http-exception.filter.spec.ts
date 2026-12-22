@@ -1,4 +1,5 @@
 import { ArgumentsHost } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { GlobalExceptionFilter } from './http-exception.filter';
 
 /** body-parser throws http-errors objects (not HttpExceptions) before Nest's pipeline. */
@@ -9,15 +10,17 @@ describe('GlobalExceptionFilter', () => {
   let json: jest.Mock;
   let status: jest.Mock;
   let host: ArgumentsHost;
+  let method: string;
   const filter = new GlobalExceptionFilter();
 
   beforeEach(() => {
     json = jest.fn();
+    method = 'POST';
     status = jest.fn().mockReturnValue({ json });
     host = {
       switchToHttp: () => ({
         getResponse: () => ({ status }),
-        getRequest: () => ({ method: 'POST', url: '/fields' }),
+        getRequest: () => ({ method, url: '/fields' }),
       }),
     } as unknown as ArgumentsHost;
     jest.spyOn((filter as any).logger, 'warn').mockImplementation(() => undefined);
@@ -36,6 +39,25 @@ describe('GlobalExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'BAD_REQUEST', message: 'El cuerpo de la solicitud no es JSON válido' }),
     );
+  });
+
+  const foreignKeyError = () =>
+    new Prisma.PrismaClientKnownRequestError('Foreign key constraint failed', { code: 'P2003', clientVersion: 'test' });
+
+  it('P2003 on a DELETE: the record is in use → 409 RECORD_IN_USE with a message for the user', () => {
+    method = 'DELETE';
+    filter.catch(foreignKeyError(), host);
+    expect(status).toHaveBeenCalledWith(409);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'RECORD_IN_USE', message: 'No se puede borrar: hay otros registros que lo usan' }),
+    );
+  });
+
+  it.each(['POST', 'PATCH', 'PUT'])('P2003 on a %s: a reference to a missing record → 400 INVALID_REFERENCE', (m) => {
+    method = m;
+    filter.catch(foreignKeyError(), host);
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_REFERENCE' }));
   });
 
   it('an unknown error is still a 500 without internals', () => {
