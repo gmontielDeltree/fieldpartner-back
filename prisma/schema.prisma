@@ -480,7 +480,6 @@ model Account {
   activityExecutions    ActivityExecution[]
   fieldNotes            FieldNote[]
   soilAnalyses          SoilAnalysis[]
-  licenceSeats          LicenceSeat[]
   idempotencyKeys       IdempotencyKey[]
 
   // Cat B/C (licenciador): catálogos de la cooperativa (KAN-74) y lugares asignados (KAN-60).
@@ -527,60 +526,8 @@ model Licence {
   updatedAt             DateTime      @updatedAt
 
   users User[]
-  seats LicenceSeat[]
 
   @@map("licences")
-}
-
-// ─── Licenciador (licence_front): seats of a Cat B/C licence ────────────────
-
-enum LicenceSeatStatus {
-  ASSIGNED
-  RELEASED
-}
-
-/// A seat of a Cat B/C licence (CouchDB: licences-use). The licence has `amountLicencesAllowed`
-/// seats numbered 1..N; a seat without a row (or RELEASED) is available. Assigning one stores the
-/// licensee (the cooperative/company that receives it), its zone and category, and creates the
-/// licensee's administrator user. Releasing it deactivates that user and clears the licensee.
-/// Overlaps `LicenceAssignment` (KAN-60, the team's reference: the seat creates the producer's own
-/// Cat A account); kept working until the licenciador front settles on one. Its category is a
-/// `CooperativeCategory` of KAN-74; its zone is still the account's operational `Zone`.
-model LicenceSeat {
-  id                    String               @id @default(uuid())
-  accountId             String
-  account               Account              @relation(fields: [accountId], references: [id])
-  licenceId             String
-  licence               Licence              @relation(fields: [licenceId], references: [id])
-  seatNumber            Int
-  status                LicenceSeatStatus    @default(ASSIGNED)
-  adminUserId           String?              @unique
-  adminUser             User?                @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
-  zoneId                String?
-  zone                  Zone?                @relation(fields: [zoneId], references: [id], onDelete: Restrict)
-  cooperativeCategoryId String?
-  cooperativeCategory   CooperativeCategory? @relation(fields: [cooperativeCategoryId], references: [id], onDelete: Restrict)
-  fantasyName           String?
-  socialReason          String?
-  tributaryCode         String?
-  phone                 String?
-  address               String?
-  locality              String?
-  province              String?
-  zipCode               String?
-  secondaryContact      String?
-  website               String?
-  observation           String?
-  assignedAt            DateTime?
-  releasedAt            DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-
-  @@unique([licenceId, seatNumber])
-  @@index([accountId])
-  @@index([zoneId])
-  @@index([cooperativeCategoryId])
-  @@map("licence_seats")
 }
 
 model User {
@@ -608,7 +555,6 @@ model User {
   executions      ActivityExecution[]
   fieldNotes      FieldNote[]
   soilAnalyses    SoilAnalysis[]
-  licenceSeat     LicenceSeat?
 
   @@map("users")
 }
@@ -731,9 +677,7 @@ model CooperativeCategory {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  assignments  LicenceAssignment[]
-  /// Seats of the local licenciador (`/licence-seats`) that use the category.
-  licenceSeats LicenceSeat[]
+  assignments LicenceAssignment[]
 
   @@unique([accountId, code])
   @@map("cooperative_categories")
@@ -867,8 +811,7 @@ model Zone {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  campaigns    Campaign[]
-  licenceSeats LicenceSeat[]
+  campaigns Campaign[]
 
   @@map("zones")
 }

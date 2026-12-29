@@ -176,38 +176,17 @@ El `JwtAuthGuard` es global (APP_GUARD): todo endpoint exige token salvo `@Publi
   `LICENCE_END_DATE_INVALID`), `activeUsersAllowed` no menor a los `ACTIVE` (409 `LICENCE_SEATS_IN_USE`, con la
   licencia `FOR UPDATE` como en el login) y `status` `ACTIVE` ↔ `SUSPENDED` / `INACTIVE` (409
   `INVALID_LICENCE_STATE_TRANSITION`); `EXPIRED` no se guarda, se calcula por fecha. `amountLicencesAllowed`
-  (lugares del licenciador) no baja del lugar asignado más alto, sea de `licence_assignments` (KAN-60) o de
-  `licence_seats` (409 `LICENCE_SEATS_IN_USE`). Una cuenta
+  (lugares del licenciador) no baja del lugar asignado más alto de `licence_assignments` (KAN-60; 409
+  `LICENCE_SEATS_IN_USE`). Una cuenta
   `CANCELLED` no admite cambios de licencia (409 `ACCOUNT_CANCELLED`); se bloquea la cuenta y después la licencia.
 
 ### Licenciador (`licence_front`)
 
-- **Hay dos implementaciones de los lugares** (integración del 11-12-2026): `/licence-assignments` (KAN-60, la
-  referencia del equipo: cada lugar crea la cuenta Cat A del productor; ver § Prisma) y `/licence-seats` (la de
-  abajo, anterior). Quedaron las dos funcionando y **no se ven entre sí** (tablas `licence_assignments` y
-  `licence_seats`); falta decidir con el front del licenciador cuál queda. Las categorías son una sola: las de
-  KAN-74 (`/cooperative-categories`, `src/cooperative-catalog/`). `PATCH /accounts/:id/licence` mira las dos tablas
-  para no bajar `amountLicencesAllowed` de un lugar asignado.
-- Al licenciador entran todos los roles de una cuenta Cat B/C (KAN-60: leen todos, escribe el `ADMIN`), salvo los
-  administradores de un lugar de `/licence-seats`: son usuarios del licenciado dentro de la cuenta de la
-  cooperativa y el login los rechaza (403 `ACCOUNT_CHANNEL_NOT_ALLOWED`, `AuthBusiness.loginUserAllowedIn`).
-- `/licence-seats` (`GET`, `GET|PUT /:seatNumber`, `POST /:seatNumber/release`) son los
-  lugares de la licencia de la cuenta (antes `licences-use` y `/licence-usage`): `GENERAL_ADMIN` o `ADMIN`,
-  canales `licence_front` y `backoffice`, cuenta por `resolveTargetAccount`. La licencia es la `ACTIVE` de la
-  cuenta (o la más reciente) y tiene `amountLicencesAllowed` lugares 1..N; un lugar sin fila o `RELEASED` está
-  disponible. Asignar (licencia vigente, si no 409 `LICENCE_EXPIRED`) guarda el licenciado, la zona (`/zones`, las
-  operativas de la cuenta, no las `/cooperative-zones` de KAN-74) y la
-  categoría (`/cooperative-categories` de KAN-74, código único por cuenta) de la misma cuenta, y crea el administrador del
-  licenciado: AdminCreateUser con contraseña temporal + usuario `USER` `PENDING` de la licencia con todos los
-  menús (compensa en Cognito si falla la base). Mismo email = se conserva; otro email = el anterior queda
-  `INACTIVE` y se crea el nuevo. Liberar deja el usuario `INACTIVE` y borra el licenciado; el lugar `RELEASED`
-  conserva el vínculo con ese administrador, y volver a asignarlo al mismo email lo reactiva (Cognito habilitado,
-  `PENDING`) en vez de dar 409 `EMAIL_ALREADY_REGISTERED`. Desde `/users`: desactivar al administrador de un lugar
-  `ASSIGNED` da 409 `LICENCE_SEAT_ADMIN` (se libera desde el licenciador, que decide qué pasa con los datos del
-  licenciado) y reactivar al de un lugar liberado también (vuelve solo con su lugar). Las escrituras
-  bloquean la licencia (`FOR UPDATE`); deshabilitar en Cognito al reemplazado/liberado va después del commit y es
-  best-effort (la base ya lo bloquea). Ese usuario no entra a ningún front (`fieldpartner_front` solo acepta
-  Cat A): KAN-60 lo resolvió del otro modo, con una cuenta Cat A propia del licenciado (`/licence-assignments`).
+- **Una sola implementación de los lugares:** `/licence-assignments` (KAN-60): cada lugar crea la cuenta Cat A
+  del productor; ver § Prisma. La segunda implementación de la integración del 11-12-2026 (`/licence-seats`,
+  tabla `licence_seats`, sin uso en ningún front) se sacó en KAN-85 (migración `kan85_drop_licence_seats`). Las
+  categorías son las de KAN-74 (`/cooperative-categories`, `src/cooperative-catalog/`).
+- Al licenciador entran todos los roles de una cuenta Cat B/C (KAN-60: leen todos, escribe el `ADMIN`).
 
 ## 3. Prisma
 
